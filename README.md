@@ -95,7 +95,7 @@ impl BuildSchema for ElohimBuildSchema { /* ... */ }
 
 ## Four-stage arc
 
-Rakia follows the [P2P-native build system roadmap](https://github.com/ethosengine/elohim/blob/dev/genesis/plans/2026-03-20-p2p-native-build-system-roadmap.md):
+Rakia follows a three-stage arc. See [docs/plans/](docs/plans/) for the full roadmap and [docs/composition.md](docs/composition.md) for how rakia composes with brit and the protocol schemas.
 
 | Stage | Name | What changes |
 |-------|------|--------------|
@@ -104,18 +104,7 @@ Rakia follows the [P2P-native build system roadmap](https://github.com/ethosengi
 | **2** | Canopy | Peers claim and execute builds. Multiple attesters. Threshold verification. Jenkins is one builder among many. |
 | **3** | Forest | Self-building: rakia itself is built by the network it implements. Jenkins is gone. |
 
-Stage 1 is the current target. See `docs/plans/` for sprint decomposition.
-
-## Existing foundation
-
-Rakia doesn't start from zero. The monorepo already has:
-
-- **8 `build-manifest.json` files** declaring inputs, steps, dependencies, and deployment targets
-- **A DAG walker** (`genesis/orchestrator/build-graph.groovy`) that discovers manifests, computes staleness, and detects divergence from the legacy algorithm
-- **A working orchestrator** (`genesis/orchestrator/Jenkinsfile`) with per-pipeline baselines, topological execution ordering, and concurrent build deduplication
-- **A pre-push hook** (`.husky/pre-push`) with change detection that will eventually share rakia's graph walker
-
-Rakia's job is to extract the declarative core from these implementations into a proper Rust crate that all three consumers (CI, pre-push, steward) can invoke.
+Stage 1 is the current target — 6 sprints, schema-driven, each unlocking a protocol capability. See [docs/plans/](docs/plans/) for sprint decomposition and [docs/specs/2026-04-12-rakia-design.md](docs/specs/2026-04-12-rakia-design.md) for the full design spec.
 
 ## Relationship to brit
 
