@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = [
+    "rakia-core",
+    # "rakia-executor",
+    # "rakia-peer",
+    # "rakia-attest",
+    # "rakia-cli",
+    # "rakia-brit",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/ethosengine/rakia"
+description = "Distributed build substrate for the Elohim Protocol"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+petgraph = "0.7"
+sha2 = "0.10"
+tokio = { version = "1", features = ["full"] }
