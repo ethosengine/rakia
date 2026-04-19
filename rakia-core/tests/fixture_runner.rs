@@ -11,6 +11,7 @@ use serde::Deserialize;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use rakia_core::build_plan::to_build_plan;
 
 fn fixtures_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
@@ -75,6 +76,33 @@ fn run_fixture(case_dir: &Path) {
         case_dir.file_name().unwrap().to_string_lossy(),
         actual,
         expected_set,
+    );
+
+    // ALSO verify the BuildPlan output validates against the schema
+    let bp = to_build_plan(
+        &plan,
+        "refs/notes/rakia/baselines/fixture",
+        &"a".repeat(40),
+        &"b".repeat(40),
+        &changed.paths,
+        "0.0.0-fixture",
+    );
+    let bp_json = serde_json::to_value(&bp).expect("serialize build plan");
+
+    let schema_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../schemas/v1/build-plan.schema.json");
+    let schema_text = fs::read_to_string(&schema_path).expect("read schema");
+    let schema: serde_json::Value = serde_json::from_str(&schema_text).expect("parse schema");
+    let validator = jsonschema::draft202012::new(&schema).expect("compile schema");
+    let errs: Vec<String> = validator
+        .iter_errors(&bp_json)
+        .map(|e| format!("{}: {e}", e.instance_path))
+        .collect();
+    assert!(
+        errs.is_empty(),
+        "fixture {} BuildPlan invalid:\n{}",
+        case_dir.file_name().unwrap().to_string_lossy(),
+        errs.join("\n")
     );
 }
 
