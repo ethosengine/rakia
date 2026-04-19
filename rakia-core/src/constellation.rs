@@ -121,7 +121,11 @@ pub fn build_constellation(
                     });
                 }
 
-                steps.get_mut(&from).unwrap().resolved_depends.push(target);
+                steps
+                    .get_mut(&from)
+                    .expect("step was inserted in Phase 1 before dependency resolution")
+                    .resolved_depends
+                    .push(target);
             }
         }
     }
