@@ -3,6 +3,16 @@
 //!
 //! Includes a 9th manifest for elohim-sophia (not present in the monorepo proper —
 //! sophia is a submodule with no manifest here — but elohim:build-angular depends on it).
+//!
+//! **Scope of validation:** This test exercises `build_constellation` and `plan_from_changes`
+//! against realistic dependency chains. The inlined manifests are distilled to the fields
+//! these functions consume (sources, depends, artifacts). Fields that pass through as
+//! opaque `serde_json::Value` (gate, deployment, executor, verify, buildProcess) are
+//! omitted or minimized — their parsing is covered by `src/manifest.rs` unit tests.
+//!
+//! **Known gap:** The `buildProcess` field is not currently used in change detection
+//! (only `source_patterns` trigger step affect). Phase A (schema formalization) may
+//! revisit this.
 
 use rakia_core::constellation::{build_constellation, plan_from_changes};
 use rakia_core::manifest::BuildManifest;
