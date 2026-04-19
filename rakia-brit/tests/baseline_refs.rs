@@ -126,6 +126,16 @@ fn migrate_from_json() {
 }
 
 #[test]
+fn migrate_rejects_malformed_json() {
+    let (dir, _) = init_repo();
+    let json_path = dir.path().join("bad.json");
+    fs::write(&json_path, "not json").unwrap();
+
+    let result = baselines::migrate_baselines(dir.path(), &json_path);
+    assert!(result.is_err(), "malformed JSON should error");
+}
+
+#[test]
 fn migrate_skips_entries_without_commit() {
     let (dir, sha) = init_repo();
     let json_path = dir.path().join("baselines.json");

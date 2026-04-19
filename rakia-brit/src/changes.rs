@@ -3,6 +3,9 @@
 //! Uses gix's object-store tree diff — no `git` CLI shell-out.
 //! The comparison walks the trees of two commits and reports every path
 //! that was added, modified, or removed.
+//!
+//! Rename tracking is explicitly enabled so that a rename `foo.rs → bar.rs`
+//! emits **both** paths.  Without it, gix only reports the destination path.
 
 use std::collections::BTreeSet;
 use std::ops::ControlFlow;
@@ -33,10 +36,13 @@ pub enum ChangeError {
 /// Compute the list of changed file paths between two revisions.
 ///
 /// Returns workspace-relative paths sorted alphabetically (BTreeSet order).
-/// Includes additions, modifications, and deletions — any path touched
+/// Includes additions, modifications, deletions, and renames — any path touched
 /// between `baseline_rev` and `head_rev`.
 ///
-/// Uses gix's tree diff — no `git` binary shell-out.
+/// For renames, **both** the source (old) path and the destination (new) path are
+/// included so that downstream gates on either side get a true positive.
+///
+/// Uses gix's tree diff with explicit rewrite tracking — no `git` binary shell-out.
 pub fn changed_paths_since(
     repo_path: &Path,
     baseline_rev: &str,
@@ -82,14 +88,35 @@ pub fn changed_paths_since(
     let mut changed: BTreeSet<String> = BTreeSet::new();
 
     // `for_each_to_obtain_tree` diffs baseline_tree -> head_tree.
-    // Each `Change` carries a `location()` method returning a BStr path.
-    // The callback returns `Ok(ControlFlow::Continue(()))` to keep iterating.
+    //
+    // Rewrite tracking is explicitly enabled (gix_diff::Rewrites::default()) so that
+    // renames surface as `Change::Rewrite { source_location, location, .. }` rather
+    // than being silently collapsed into only the destination path.
+    //
+    // For non-rename changes, `change.location()` is the only relevant path.
+    // For renames/copies (`Rewrite` variant), we emit BOTH source_location (old) and
+    // location (new) so that callers gating on either path get a true positive.
     baseline_tree
         .changes()
         .map_err(|e| ChangeError::Diff(e.to_string()))?
+        .options(|opts| {
+            opts.track_rewrites(Some(gix::diff::Rewrites::default()));
+        })
         .for_each_to_obtain_tree(&head_tree, |change| {
-            let path = change.location().to_string();
-            changed.insert(path);
+            use gix::object::tree::diff::Change;
+            match change {
+                Change::Rewrite {
+                    source_location,
+                    location,
+                    ..
+                } => {
+                    changed.insert(source_location.to_string());
+                    changed.insert(location.to_string());
+                }
+                other => {
+                    changed.insert(other.location().to_string());
+                }
+            }
             Ok::<_, std::convert::Infallible>(ControlFlow::Continue(()))
         })
         .map_err(|e| ChangeError::Diff(e.to_string()))?;
