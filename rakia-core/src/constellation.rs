@@ -199,7 +199,10 @@ pub fn plan_from_changes(
     let mut affected: BTreeMap<String, Vec<AffectedReason>> = BTreeMap::new();
 
     for (name, step) in &constellation.steps {
-        let glob_set = build_glob_set(&step.source_patterns)?;
+        // Combine source patterns and build_process patterns for matching
+        let mut all_patterns: Vec<String> = step.source_patterns.clone();
+        all_patterns.extend(step.build_process.iter().cloned());
+        let glob_set = build_glob_set(&all_patterns)?;
         for path in changed_paths {
             if glob_set.is_match(path) {
                 affected

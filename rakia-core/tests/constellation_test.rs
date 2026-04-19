@@ -162,3 +162,43 @@ fn unresolved_dependency_fails() {
     let result = build_constellation(&manifests);
     assert!(result.is_err());
 }
+
+#[test]
+fn build_process_path_match_affects_step() {
+    let json = r#"{
+        "manifestVersion": "1.0",
+        "pipeline": "test",
+        "description": "test",
+        "steps": {
+            "build": {
+                "description": "Build",
+                "inputs": { "sources": ["src/**/*.ts"], "buildProcess": ["package.json", "tsconfig.json"] },
+                "outputs": { "artifacts": [], "verify": null },
+                "depends": [],
+                "executor": {}
+            }
+        }
+    }"#;
+    let manifests = vec![(
+        PathBuf::from("test/build-manifest.json"),
+        serde_json::from_str(json).unwrap(),
+    )];
+
+    let constellation = build_constellation(&manifests).expect("build constellation");
+
+    // Changing package.json (a buildProcess input) should affect the step
+    let plan = plan_from_changes(&constellation, &["package.json".to_string()])
+        .expect("plan");
+    assert!(!plan.is_empty(), "package.json change should affect step via buildProcess");
+    assert_eq!(plan.total_steps(), 1, "exactly one step should be affected");
+
+    // Also verify that changing tsconfig.json works
+    let plan2 = plan_from_changes(&constellation, &["tsconfig.json".to_string()])
+        .expect("plan");
+    assert!(!plan2.is_empty(), "tsconfig.json change should affect step via buildProcess");
+
+    // And that unrelated files don't match
+    let plan3 = plan_from_changes(&constellation, &["unrelated.txt".to_string()])
+        .expect("plan");
+    assert!(plan3.is_empty(), "unrelated file should not affect step");
+}
