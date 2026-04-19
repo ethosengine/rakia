@@ -4,11 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Core engine: manifest parser, DAG builder, content hasher, BuildSchema trait"
+description = "Core engine: manifest parser, constellation builder, build planning"
 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-petgraph.workspace = true
-sha2.workspace = true
+globset = "0.4"
+
+[dev-dependencies]
+tempfile = "3"

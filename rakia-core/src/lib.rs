@@ -1,12 +1,10 @@
 //! rakia-core — the heart of the firmament
 //!
-//! Manifest parser, DAG builder, content hasher, and the `BuildSchema` trait.
-//! This crate knows how to walk a dependency graph and determine what needs
-//! building. It does NOT know how to execute builds — that's `rakia-executor`
-//! (local) or `rakia-peer` (distributed). Git integration lives in
-//! `rakia-brit` — change detection and baseline refs via brit/gix.
+//! Manifest parser, constellation builder, and build planning.
+//! This crate knows how to discover manifests, construct the build DAG,
+//! and determine what needs building given a set of changed paths.
 
 pub mod manifest;
-pub mod graph;
-pub mod hash;
+pub mod discover;
+pub mod constellation;
 pub mod schema;
