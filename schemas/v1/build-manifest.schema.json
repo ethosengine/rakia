@@ -38,13 +38,21 @@
     "deployment": {
       "type": "object",
       "additionalProperties": false,
+      "description": "Deployment target configuration. Omit or leave empty for pipelines with no deployment step.",
       "properties": {
         "targets": {
           "type": "object",
+          "description": "Map of environment name (e.g. alpha, staging) to deployment target config",
           "additionalProperties": {
             "type": "object",
+            "required": ["healthCheck"],
+            "additionalProperties": false,
             "properties": {
-              "healthCheck": { "type": "string", "format": "uri" }
+              "healthCheck": {
+                "type": "string",
+                "format": "uri",
+                "description": "URL polled after deployment to confirm the target is healthy"
+              }
             }
           }
         }
@@ -53,9 +61,11 @@
     "gate": {
       "type": "object",
       "additionalProperties": false,
+      "description": "Changeset-gate configuration. Maps logical project names to the directories and steps rakia monitors for change detection.",
       "properties": {
         "projects": {
           "type": "object",
+          "description": "Map of logical gate-project name to gate config. Keys are arbitrary identifiers used by the orchestrator.",
           "additionalProperties": {
             "type": "object",
             "required": ["dir"],
@@ -63,16 +73,15 @@
             "properties": {
               "dir": {
                 "type": "string",
-                "description": "Working directory for running the quality gate"
+                "description": "Repo-root-relative working directory scanned for changes"
               },
               "steps": {
                 "type": "array",
                 "items": { "type": "string" },
-                "description": "Which manifest steps trigger this gate project (default: all steps)"
+                "description": "Step IDs in this manifest that this gate project is responsible for. Omit to associate with all steps."
               }
             }
-          },
-          "description": "Map of hook project name to gate config"
+          }
         }
       }
     }
@@ -129,16 +138,41 @@
         },
         "executor": {
           "type": "object",
-          "required": ["stage"],
           "additionalProperties": false,
+          "description": "Execution dispatch metadata. The `kind` field is intentionally extensible — Stage 2 of rakia adds kinds (experienceStory, containerImage, composition, ...) without bumping the schema version. Peers tolerate unknown kinds. Closing kind to a fixed enum would fragment the contract over time.",
           "properties": {
+            "kind": {
+              "type": "string",
+              "description": "Discriminator for rakia-native execution dispatch. Known values today: shell, rustCargo, pnpm, noOp. Extensible — future kinds (experienceStory, containerImage, composition) are added without a schema-version bump. Peers MUST tolerate unknown kinds."
+            },
+            "command": {
+              "type": "string",
+              "description": "Set when kind=shell. The full shell command to run."
+            },
+            "package": {
+              "type": "string",
+              "description": "Set when kind=pnpm or kind=rustCargo. Package name within the workspace."
+            },
+            "script": {
+              "type": "string",
+              "description": "Set when kind=pnpm. The package.json script name to invoke."
+            },
+            "workspaceMember": {
+              "type": "string",
+              "description": "Set when kind=rustCargo. Cargo workspace member crate name."
+            },
+            "args": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Optional CLI arguments appended to the executor invocation."
+            },
             "stage": {
               "type": "string",
-              "description": "Jenkins stage name"
+              "description": "Jenkins stage name — legacy Jenkins dispatch binding. Present in all current manifests; will be optional once rakia-executor replaces Jenkins."
             },
             "function": {
               "type": ["string", "null"],
-              "description": "Jenkinsfile helper function name (null if inline stage)"
+              "description": "Jenkinsfile helper function name — legacy Jenkins dispatch binding. Null if the stage is implemented inline."
             }
           }
         }
