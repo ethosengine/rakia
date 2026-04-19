@@ -12,13 +12,15 @@ fn elohim_app_manifest() -> (PathBuf, BuildManifest) {
                 "description": "Build Angular",
                 "inputs": { "sources": ["app/elohim-app/src/**"], "buildProcess": [] },
                 "outputs": { "artifacts": ["elohim-app-dist"], "verify": null },
-                "depends": ["elohim-sophia:build-sophia-umd"]
+                "depends": ["elohim-sophia:build-sophia-umd"],
+                "executor": {}
             },
             "build-site-image": {
                 "description": "Build image",
                 "inputs": { "sources": ["app/elohim-app/images/**"], "buildProcess": [] },
                 "outputs": { "artifacts": ["site-image"], "verify": null },
-                "depends": ["build-angular"]
+                "depends": ["build-angular"],
+                "executor": {}
             }
         }
     }"#;
@@ -38,7 +40,8 @@ fn sophia_manifest() -> (PathBuf, BuildManifest) {
                 "description": "Build sophia UMD bundle",
                 "inputs": { "sources": ["sophia/packages/**"], "buildProcess": [] },
                 "outputs": { "artifacts": ["sophia-umd"], "verify": null },
-                "depends": []
+                "depends": [],
+                "executor": {}
             }
         }
     }"#;
@@ -114,13 +117,15 @@ fn constellation_detects_cycle() {
                 "description": "a",
                 "inputs": { "sources": ["a/**"], "buildProcess": [] },
                 "outputs": { "artifacts": [], "verify": null },
-                "depends": ["b"]
+                "depends": ["b"],
+                "executor": {}
             },
             "b": {
                 "description": "b",
                 "inputs": { "sources": ["b/**"], "buildProcess": [] },
                 "outputs": { "artifacts": [], "verify": null },
-                "depends": ["a"]
+                "depends": ["a"],
+                "executor": {}
             }
         }
     }"#;
@@ -144,7 +149,8 @@ fn unresolved_dependency_fails() {
                 "description": "a",
                 "inputs": { "sources": [], "buildProcess": [] },
                 "outputs": { "artifacts": [], "verify": null },
-                "depends": ["nonexistent:step"]
+                "depends": ["nonexistent:step"],
+                "executor": {}
             }
         }
     }"#;
