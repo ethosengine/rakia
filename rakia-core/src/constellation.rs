@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use globset::{Glob, GlobSet, GlobSetBuilder};
 
+use crate::generated_types::{AffectedReason, Kind};
 use crate::manifest::BuildManifest;
 
 /// Errors from constellation building.
@@ -195,7 +196,7 @@ pub fn plan_from_changes(
     changed_paths: &[String],
 ) -> Result<TopoPlan, ConstellationError> {
     // Phase 1: find directly affected steps by matching changed paths against source globs
-    let mut affected: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut affected: BTreeMap<String, Vec<AffectedReason>> = BTreeMap::new();
 
     for (name, step) in &constellation.steps {
         let glob_set = build_glob_set(&step.source_patterns)?;
@@ -204,7 +205,11 @@ pub fn plan_from_changes(
                 affected
                     .entry(name.clone())
                     .or_default()
-                    .push(format!("file: {}", path));
+                    .push(AffectedReason {
+                        kind: Kind::ChangedFile,
+                        path: Some(path.clone()),
+                        upstream: None,
+                    });
                 break; // one match is enough
             }
         }
@@ -224,7 +229,11 @@ pub fn plan_from_changes(
                 affected
                     .entry(name.clone())
                     .or_default()
-                    .push(format!("upstream: {}", step_name));
+                    .push(AffectedReason {
+                        kind: Kind::UpstreamNode,
+                        path: None,
+                        upstream: Some(step_name.clone()),
+                    });
                 visited.insert(name.clone());
                 queue.push_back(name.clone());
             }
@@ -236,10 +245,12 @@ pub fn plan_from_changes(
 }
 
 /// A topological execution plan grouped by dependency level.
+///
+/// Each inner vec is a set of steps that can execute in parallel,
+/// each paired with the reasons it was marked affected.
 #[derive(Debug, Clone)]
 pub struct TopoPlan {
-    /// Each inner vec is a set of steps that can execute in parallel.
-    pub levels: Vec<Vec<QualifiedStep>>,
+    pub levels: Vec<Vec<(QualifiedStep, Vec<AffectedReason>)>>,
 }
 
 impl TopoPlan {
@@ -258,7 +269,7 @@ impl TopoPlan {
 
 fn topo_sort_affected(
     constellation: &Constellation,
-    affected: &BTreeMap<String, Vec<String>>,
+    affected: &BTreeMap<String, Vec<AffectedReason>>,
 ) -> Result<TopoPlan, ConstellationError> {
     let affected_set: HashSet<&str> = affected.keys().map(String::as_str).collect();
 
@@ -283,9 +294,13 @@ fn topo_sort_affected(
     current_level.sort();
 
     while !current_level.is_empty() {
-        let level_steps: Vec<QualifiedStep> = current_level
+        let level_steps: Vec<(QualifiedStep, Vec<AffectedReason>)> = current_level
             .iter()
-            .map(|&name| constellation.steps[name].clone())
+            .map(|&name| {
+                let step = constellation.steps[name].clone();
+                let reasons = affected[name].clone();
+                (step, reasons)
+            })
             .collect();
 
         let mut next_level: Vec<&str> = Vec::new();

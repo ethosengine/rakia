@@ -67,7 +67,7 @@ fn sophia_change_triggers_transitive_chain() {
     let all_steps: Vec<&str> = plan
         .levels
         .iter()
-        .flat_map(|l| l.iter().map(|s| s.qualified_name.as_str()))
+        .flat_map(|l| l.iter().map(|(s, _)| s.qualified_name.as_str()))
         .collect();
 
     // sophia change -> build-sophia-umd -> build-angular -> build-site-image -> seed-content
@@ -88,7 +88,7 @@ fn elohim_app_source_change_triggers_app_chain() {
     let all_steps: Vec<&str> = plan
         .levels
         .iter()
-        .flat_map(|l| l.iter().map(|s| s.qualified_name.as_str()))
+        .flat_map(|l| l.iter().map(|(s, _)| s.qualified_name.as_str()))
         .collect();
 
     assert!(all_steps.contains(&"elohim:build-angular"));
@@ -107,7 +107,7 @@ fn dna_change_cascades_through_edge_and_steward() {
     let all_steps: Vec<&str> = plan
         .levels
         .iter()
-        .flat_map(|l| l.iter().map(|s| s.qualified_name.as_str()))
+        .flat_map(|l| l.iter().map(|(s, _)| s.qualified_name.as_str()))
         .collect();
 
     assert!(all_steps.contains(&"elohim-holochain:build-dna-wasm"));

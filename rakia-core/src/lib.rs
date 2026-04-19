@@ -8,4 +8,5 @@ pub mod generated_types;
 pub mod manifest;
 pub mod discover;
 pub mod constellation;
+pub mod build_plan;
 pub mod schema;

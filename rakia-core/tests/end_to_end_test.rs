@@ -27,7 +27,7 @@ fn doorway_change_cascades_to_edge_image_and_genesis() {
     let plan = plan_from_changes(&constellation, &changed).unwrap();
 
     let all: Vec<&str> = plan.levels.iter()
-        .flat_map(|l| l.iter().map(|s| s.qualified_name.as_str()))
+        .flat_map(|l| l.iter().map(|(s, _)| s.qualified_name.as_str()))
         .collect();
 
     // doorway change -> cargo-build-doorway -> build-edge-image -> seed-content
@@ -50,7 +50,7 @@ fn levels_respect_dependency_ordering() {
 
     // Verify ordering: leaves before dependents
     let flat: Vec<&str> = plan.levels.iter()
-        .flat_map(|l| l.iter().map(|s| s.qualified_name.as_str()))
+        .flat_map(|l| l.iter().map(|(s, _)| s.qualified_name.as_str()))
         .collect();
 
     let dna_pos = flat.iter().position(|&s| s == "elohim-holochain:build-dna-wasm");

@@ -73,7 +73,7 @@ fn plan_from_changes_transitive_dependency() {
     let all_steps: Vec<&str> = plan
         .levels
         .iter()
-        .flat_map(|level| level.iter().map(|s| s.qualified_name.as_str()))
+        .flat_map(|level| level.iter().map(|(s, _)| s.qualified_name.as_str()))
         .collect();
 
     assert!(all_steps.contains(&"elohim-sophia:build-sophia-umd"));
@@ -103,7 +103,7 @@ fn plan_levels_are_topologically_ordered() {
     assert!(plan.levels.len() >= 2);
     assert!(plan.levels[0]
         .iter()
-        .any(|s| s.qualified_name == "elohim-sophia:build-sophia-umd"));
+        .any(|(s, _)| s.qualified_name == "elohim-sophia:build-sophia-umd"));
 }
 
 #[test]
