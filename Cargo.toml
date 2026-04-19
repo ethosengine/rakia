@@ -2,11 +2,11 @@
 resolver = "2"
 members = [
     "rakia-core",
+    "rakia-brit",
     # "rakia-executor",
     # "rakia-peer",
     # "rakia-attest",
     # "rakia-cli",
-    # "rakia-brit",
 ]
 
 [workspace.package]
