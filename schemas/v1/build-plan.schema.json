@@ -13,6 +13,38 @@
       "description": "Schema version. Bumps when the BuildPlan shape changes."
     },
     "baseline": {
+      "$ref": "#/$defs/baseline",
+      "description": "Git baseline reference point for change detection"
+    },
+    "head": {
+      "$ref": "#/$defs/head",
+      "description": "Current HEAD commit"
+    },
+    "changedPaths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Workspace-relative paths that differ between baseline and head. Empty when --files was used."
+    },
+    "levels": {
+      "type": "array",
+      "description": "Topologically grouped — level 0 has no deps within the plan, level 1 depends only on level 0, etc.",
+      "items": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/plannedStep" }
+      }
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 timestamp"
+    },
+    "tool": {
+      "$ref": "#/$defs/toolInfo",
+      "description": "Tool that generated this plan"
+    }
+  },
+  "$defs": {
+    "baseline": {
       "type": "object",
       "additionalProperties": false,
       "required": ["ref", "commit"],
@@ -39,25 +71,7 @@
         }
       }
     },
-    "changedPaths": {
-      "type": "array",
-      "items": { "type": "string" },
-      "description": "Workspace-relative paths that differ between baseline and head. Empty when --files was used."
-    },
-    "levels": {
-      "type": "array",
-      "description": "Topologically grouped — level 0 has no deps within the plan, level 1 depends only on level 0, etc.",
-      "items": {
-        "type": "array",
-        "items": { "$ref": "#/$defs/plannedStep" }
-      }
-    },
-    "generatedAt": {
-      "type": "string",
-      "format": "date-time",
-      "description": "RFC 3339 timestamp"
-    },
-    "tool": {
+    "toolInfo": {
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "version"],
@@ -65,9 +79,7 @@
         "name": { "type": "string", "const": "brit" },
         "version": { "type": "string" }
       }
-    }
-  },
-  "$defs": {
+    },
     "plannedStep": {
       "type": "object",
       "additionalProperties": false,

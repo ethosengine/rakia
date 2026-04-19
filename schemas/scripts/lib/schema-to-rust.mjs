@@ -44,7 +44,7 @@ function safeFieldName(name) {
 function propToRustType(prop, ctx) {
   if (prop.$ref) {
     if (prop.$ref.startsWith('#/$defs/')) {
-      return prop.$ref.replace('#/$defs/', '');
+      return pascalCase(prop.$ref.replace('#/$defs/', ''));
     }
     throw new Error(`unsupported $ref: ${prop.$ref} (file refs must be inlined before translation)`);
   }
