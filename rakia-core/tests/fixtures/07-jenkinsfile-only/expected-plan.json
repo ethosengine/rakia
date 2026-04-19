@@ -1,0 +1,8 @@
+{
+  "expectedSteps": [
+    "elohim-genesis:seed-content",
+    "elohim-orchestrator:lint-jenkinsfiles",
+    "elohim:build-angular",
+    "elohim:build-site-image"
+  ]
+}
