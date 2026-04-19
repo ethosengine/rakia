@@ -100,7 +100,7 @@
           "description": "Named output artifacts this step produces"
         },
         "verify": {
-          "type": "string",
+          "type": ["string", "null"],
           "description": "Shell command to confirm artifact was produced"
         }
       }
@@ -140,7 +140,7 @@
           "description": "Jenkins stage name — legacy Jenkins dispatch binding. Present in all current manifests; will be optional once rakia-executor replaces Jenkins."
         },
         "function": {
-          "type": "string",
+          "type": ["string", "null"],
           "description": "Jenkinsfile helper function name — legacy Jenkins dispatch binding. Null if the stage is implemented inline."
         }
       }

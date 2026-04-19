@@ -49,6 +49,33 @@ describe('schemaToRust — basic types', () => {
   });
 });
 
+describe('schemaToRust — nullable types', () => {
+  it('emits Option<T> for type: [X, null] even when required', () => {
+    const schema = {
+      title: 'NullableHolder',
+      type: 'object',
+      required: ['maybeName'],
+      properties: {
+        maybeName: { type: ['string', 'null'] },
+      },
+    };
+    const out = schemaToRust(schema);
+    assert.match(out, /pub maybe_name: Option<String>,/);
+  });
+
+  it('emits Option<T> for type: [null, X] (order-insensitive)', () => {
+    const schema = {
+      title: 'OrderTest',
+      type: 'object',
+      properties: {
+        thing: { type: ['null', 'integer'] },
+      },
+    };
+    const out = schemaToRust(schema);
+    assert.match(out, /pub thing: Option<i64>,/);
+  });
+});
+
 describe('schemaToRust — $defs and enums', () => {
   it('emits structs from $defs in addition to root', () => {
     const schema = {

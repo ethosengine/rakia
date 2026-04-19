@@ -39,9 +39,21 @@ function safeFieldName(name) {
 
 /**
  * Map a JSON Schema property to a Rust type expression.
- * Returns the type string, e.g. "String", "Vec<String>", "MyType".
+ * Returns either a string (the Rust type) or { type: string, nullable: true }
+ * when the property has a nullable type array like ["string", "null"].
  */
 function propToRustType(prop, ctx) {
+  // Handle type array with null — e.g. ["string", "null"] or ["null", "integer"]
+  if (Array.isArray(prop.type) && prop.type.includes('null')) {
+    const nonNullTypes = prop.type.filter((t) => t !== 'null');
+    if (nonNullTypes.length === 1) {
+      const inner = propToRustType({ ...prop, type: nonNullTypes[0] }, ctx);
+      // inner is always a plain string here (single non-null type can't be nullable again)
+      const innerType = typeof inner === 'object' ? inner.type : inner;
+      return { type: innerType, nullable: true };
+    }
+    throw new Error(`unsupported nullable union: ${JSON.stringify(prop.type)}`);
+  }
   if (prop.$ref) {
     if (prop.$ref.startsWith('#/$defs/')) {
       return pascalCase(prop.$ref.replace('#/$defs/', ''));
@@ -92,14 +104,23 @@ function emitStruct(name, schema, ctx) {
   for (const [propName, prop] of Object.entries(props)) {
     const fieldName = safeFieldName(propName);
     ctx.path = `${name}.${propName}`;
-    let rustType = propToRustType(prop, ctx);
-    if (!required.has(propName)) {
+    const rustTypeRaw = propToRustType(prop, ctx);
+    let rustType, nullable;
+    if (typeof rustTypeRaw === 'object' && rustTypeRaw.nullable) {
+      rustType = rustTypeRaw.type;
+      nullable = true;
+    } else {
+      rustType = rustTypeRaw;
+      nullable = false;
+    }
+    const isOption = !required.has(propName) || nullable;
+    if (isOption) {
       rustType = `Option<${rustType}>`;
     }
     if (prop.description) {
       lines.push(`    /// ${prop.description.replace(/\n/g, ' ')}`);
     }
-    if (!required.has(propName)) {
+    if (isOption) {
       lines.push(`    #[serde(default, skip_serializing_if = "Option::is_none")]`);
     }
     lines.push(`    pub ${fieldName}: ${rustType},`);
