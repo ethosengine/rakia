@@ -8,7 +8,7 @@
 use rakia_core::constellation::{build_constellation, plan_from_changes};
 use rakia_core::manifest::BuildManifest;
 use serde::Deserialize;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use rakia_core::build_plan::to_build_plan;
@@ -86,6 +86,7 @@ fn run_fixture(case_dir: &Path) {
         &"b".repeat(40),
         &changed.paths,
         "0.0.0-fixture",
+        &BTreeMap::new(),
     );
     let bp_json = serde_json::to_value(&bp).expect("serialize build plan");
 
