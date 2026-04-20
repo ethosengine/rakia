@@ -5,6 +5,7 @@ use rakia_core::build_plan::to_build_plan;
 use rakia_core::constellation::{QualifiedStep, TopoPlan};
 use rakia_core::generated_types::{AffectedReason, Kind};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
@@ -38,6 +39,7 @@ fn empty_plan_validates() {
         &"b".repeat(40),
         &[],
         "0.0.0",
+        &BTreeMap::new(),
     );
     let json = serde_json::to_value(&bp).expect("serialize");
     validate(&json, &schema);
@@ -72,6 +74,7 @@ fn populated_plan_validates() {
         &"b".repeat(40),
         &["src/foo.ts".to_string()],
         "0.1.0",
+        &BTreeMap::new(),
     );
     let json = serde_json::to_value(&bp).expect("serialize");
     validate(&json, &schema);
