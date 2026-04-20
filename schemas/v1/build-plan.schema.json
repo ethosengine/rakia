@@ -1,0 +1,129 @@
+{
+  "$id": "epr:schema:rakia:build-plan:v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BuildPlan",
+  "description": "Output of `brit plan` — the topologically grouped set of build steps that need to run, with provenance for each.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["planVersion", "baseline", "head", "levels", "generatedAt", "tool"],
+  "properties": {
+    "planVersion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Schema version. Bumps when the BuildPlan shape changes."
+    },
+    "baseline": {
+      "$ref": "#/$defs/baseline",
+      "description": "Git baseline reference point for change detection"
+    },
+    "head": {
+      "$ref": "#/$defs/head",
+      "description": "Current HEAD commit"
+    },
+    "changedPaths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Workspace-relative paths that differ between baseline and head. Empty when --files was used."
+    },
+    "levels": {
+      "type": "array",
+      "description": "Topologically grouped — level 0 has no deps within the plan, level 1 depends only on level 0, etc.",
+      "items": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/plannedStep" }
+      }
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 timestamp"
+    },
+    "tool": {
+      "$ref": "#/$defs/toolInfo",
+      "description": "Tool that generated this plan"
+    }
+  },
+  "$defs": {
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "commit"],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "description": "Git ref name, e.g. refs/notes/rakia/baselines/elohim"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "Baseline commit SHA-1 (40-char hex)"
+        }
+      }
+    },
+    "head": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit"],
+      "properties": {
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      }
+    },
+    "toolInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "const": "brit" },
+        "version": { "type": "string" }
+      }
+    },
+    "plannedStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pipeline", "name", "qualifiedName", "fingerprint", "depends", "affectedBy"],
+      "properties": {
+        "pipeline": { "type": "string" },
+        "name": { "type": "string" },
+        "qualifiedName": {
+          "type": "string",
+          "description": "pipeline:name"
+        },
+        "fingerprint": {
+          "type": "string",
+          "description": "BritCid hex — content-addressed hash of step inputs"
+        },
+        "depends": {
+          "type": "array",
+          "items": { "type": "string", "description": "qualified names of dependencies" }
+        },
+        "affectedBy": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/affectedReason" }
+        }
+      }
+    },
+    "affectedReason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["changedFile", "upstreamNode", "inputFingerprint", "alwaysAffected"]
+        },
+        "path": {
+          "type": "string",
+          "description": "Set when kind=changedFile"
+        },
+        "upstream": {
+          "type": "string",
+          "description": "Set when kind=upstreamNode (qualified step name of the upstream)"
+        }
+      }
+    }
+  }
+}

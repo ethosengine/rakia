@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "epr:schema:rakia:build-manifest:v1",
+  "title": "BuildManifest",
+  "description": "Declares build steps, inputs, outputs, and dependencies for a pipeline",
+  "type": "object",
+  "required": ["manifestVersion", "pipeline", "description", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "manifestVersion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Schema version for the manifest format"
+    },
+    "pipeline": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Pipeline name — must match orchestrator's pipeline identifier"
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable description of this pipeline's purpose"
+    },
+    "manualOnly": {
+      "type": "boolean",
+      "default": false,
+      "description": "If true, pipeline is never auto-triggered by the orchestrator"
+    },
+    "steps": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/step" },
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "description": "Map of step name to step definition"
+    },
+    "deployment": {
+      "$ref": "#/$defs/deploymentConfig",
+      "description": "Deployment target configuration. Omit or leave empty for pipelines with no deployment step."
+    },
+    "gate": {
+      "$ref": "#/$defs/gateConfig",
+      "description": "Changeset-gate configuration. Maps logical project names to the directories and steps rakia monitors for change detection."
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "required": ["description", "inputs", "outputs", "depends", "executor"],
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "inputs": {
+          "$ref": "#/$defs/stepInputs"
+        },
+        "outputs": {
+          "$ref": "#/$defs/stepOutputs"
+        },
+        "depends": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Step dependencies — bare name for same-manifest, 'pipeline:step' for cross-manifest"
+        },
+        "executor": {
+          "$ref": "#/$defs/buildExecutor"
+        }
+      }
+    },
+    "stepInputs": {
+      "type": "object",
+      "required": ["sources", "buildProcess"],
+      "additionalProperties": false,
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Glob patterns for source files (relative to repo root)"
+        },
+        "buildProcess": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^@]+(@[a-zA-Z][a-zA-Z0-9_]*)?$"
+          },
+          "description": "References to build logic — 'File@functionName' for function hash, 'File' for whole-file hash"
+        }
+      }
+    },
+    "stepOutputs": {
+      "type": "object",
+      "required": ["artifacts"],
+      "additionalProperties": false,
+      "properties": {
+        "artifacts": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Named output artifacts this step produces"
+        },
+        "verify": {
+          "type": ["string", "null"],
+          "description": "Shell command to confirm artifact was produced"
+        }
+      }
+    },
+    "buildExecutor": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Execution dispatch metadata. The `kind` field is intentionally extensible — Stage 2 of rakia adds kinds (experienceStory, containerImage, composition, ...) without bumping the schema version. Peers tolerate unknown kinds. Closing kind to a fixed enum would fragment the contract over time.",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Discriminator for rakia-native execution dispatch. Known values today: shell, rustCargo, pnpm, noOp. Extensible — future kinds (experienceStory, containerImage, composition) are added without a schema-version bump. Peers MUST tolerate unknown kinds."
+        },
+        "command": {
+          "type": "string",
+          "description": "Set when kind=shell. The full shell command to run."
+        },
+        "package": {
+          "type": "string",
+          "description": "Set when kind=pnpm or kind=rustCargo. Package name within the workspace."
+        },
+        "script": {
+          "type": "string",
+          "description": "Set when kind=pnpm. The package.json script name to invoke."
+        },
+        "workspaceMember": {
+          "type": "string",
+          "description": "Set when kind=rustCargo. Cargo workspace member crate name."
+        },
+        "args": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Optional CLI arguments appended to the executor invocation."
+        },
+        "stage": {
+          "type": "string",
+          "description": "Jenkins stage name — legacy Jenkins dispatch binding. Present in all current manifests; will be optional once rakia-executor replaces Jenkins."
+        },
+        "function": {
+          "type": ["string", "null"],
+          "description": "Jenkinsfile helper function name — legacy Jenkins dispatch binding. Null if the stage is implemented inline."
+        }
+      }
+    },
+    "deploymentConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Deployment target configuration",
+      "properties": {
+        "targets": {
+          "type": "object",
+          "description": "Map of environment name (e.g. alpha, staging) to deployment target config",
+          "additionalProperties": { "$ref": "#/$defs/deploymentTarget" }
+        }
+      }
+    },
+    "deploymentTarget": {
+      "type": "object",
+      "required": ["healthCheck"],
+      "additionalProperties": false,
+      "properties": {
+        "healthCheck": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL polled after deployment to confirm the target is healthy"
+        }
+      }
+    },
+    "gateConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Changeset-gate configuration",
+      "properties": {
+        "projects": {
+          "type": "object",
+          "description": "Map of logical gate-project name to gate config. Keys are arbitrary identifiers used by the orchestrator.",
+          "additionalProperties": { "$ref": "#/$defs/gateProject" }
+        }
+      }
+    },
+    "gateProject": {
+      "type": "object",
+      "required": ["dir"],
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "type": "string",
+          "description": "Repo-root-relative working directory scanned for changes"
+        },
+        "steps": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Step IDs in this manifest that this gate project is responsible for. Omit to associate with all steps."
+        }
+      }
+    }
+  }
+}

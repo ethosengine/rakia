@@ -1,0 +1,20 @@
+{
+  "manifestVersion": "1.0",
+  "pipeline": "elohim-sophia",
+  "description": "STUB MANIFEST FOR FIXTURE TESTING ONLY — sophia submodule lacks a real build-manifest.json. This stub satisfies cross-pipeline dependencies referenced by elohim-app so the fixture constellation builds. Replace with sophia's real manifest when one ships.",
+  "steps": {
+    "build-sophia-umd": {
+      "description": "Build sophia element UMD bundle (stub for fixtures)",
+      "inputs": {
+        "sources": ["sophia/packages/**/*.ts", "sophia/packages/**/*.tsx"],
+        "buildProcess": ["sophia/package.json", "sophia/turbo.json"]
+      },
+      "outputs": {
+        "artifacts": ["sophia/packages/sophia-element/dist/**"],
+        "verify": null
+      },
+      "depends": [],
+      "executor": { "stage": "build-sophia-umd", "function": null }
+    }
+  }
+}

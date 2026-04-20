@@ -12,13 +12,15 @@ fn elohim_app_manifest() -> (PathBuf, BuildManifest) {
                 "description": "Build Angular",
                 "inputs": { "sources": ["app/elohim-app/src/**"], "buildProcess": [] },
                 "outputs": { "artifacts": ["elohim-app-dist"], "verify": null },
-                "depends": ["elohim-sophia:build-sophia-umd"]
+                "depends": ["elohim-sophia:build-sophia-umd"],
+                "executor": {}
             },
             "build-site-image": {
                 "description": "Build image",
                 "inputs": { "sources": ["app/elohim-app/images/**"], "buildProcess": [] },
                 "outputs": { "artifacts": ["site-image"], "verify": null },
-                "depends": ["build-angular"]
+                "depends": ["build-angular"],
+                "executor": {}
             }
         }
     }"#;
@@ -38,7 +40,8 @@ fn sophia_manifest() -> (PathBuf, BuildManifest) {
                 "description": "Build sophia UMD bundle",
                 "inputs": { "sources": ["sophia/packages/**"], "buildProcess": [] },
                 "outputs": { "artifacts": ["sophia-umd"], "verify": null },
-                "depends": []
+                "depends": [],
+                "executor": {}
             }
         }
     }"#;
@@ -70,7 +73,7 @@ fn plan_from_changes_transitive_dependency() {
     let all_steps: Vec<&str> = plan
         .levels
         .iter()
-        .flat_map(|level| level.iter().map(|s| s.qualified_name.as_str()))
+        .flat_map(|level| level.iter().map(|(s, _)| s.qualified_name.as_str()))
         .collect();
 
     assert!(all_steps.contains(&"elohim-sophia:build-sophia-umd"));
@@ -100,7 +103,7 @@ fn plan_levels_are_topologically_ordered() {
     assert!(plan.levels.len() >= 2);
     assert!(plan.levels[0]
         .iter()
-        .any(|s| s.qualified_name == "elohim-sophia:build-sophia-umd"));
+        .any(|(s, _)| s.qualified_name == "elohim-sophia:build-sophia-umd"));
 }
 
 #[test]
@@ -114,13 +117,15 @@ fn constellation_detects_cycle() {
                 "description": "a",
                 "inputs": { "sources": ["a/**"], "buildProcess": [] },
                 "outputs": { "artifacts": [], "verify": null },
-                "depends": ["b"]
+                "depends": ["b"],
+                "executor": {}
             },
             "b": {
                 "description": "b",
                 "inputs": { "sources": ["b/**"], "buildProcess": [] },
                 "outputs": { "artifacts": [], "verify": null },
-                "depends": ["a"]
+                "depends": ["a"],
+                "executor": {}
             }
         }
     }"#;
@@ -144,7 +149,8 @@ fn unresolved_dependency_fails() {
                 "description": "a",
                 "inputs": { "sources": [], "buildProcess": [] },
                 "outputs": { "artifacts": [], "verify": null },
-                "depends": ["nonexistent:step"]
+                "depends": ["nonexistent:step"],
+                "executor": {}
             }
         }
     }"#;
@@ -155,4 +161,44 @@ fn unresolved_dependency_fails() {
 
     let result = build_constellation(&manifests);
     assert!(result.is_err());
+}
+
+#[test]
+fn build_process_path_match_affects_step() {
+    let json = r#"{
+        "manifestVersion": "1.0",
+        "pipeline": "test",
+        "description": "test",
+        "steps": {
+            "build": {
+                "description": "Build",
+                "inputs": { "sources": ["src/**/*.ts"], "buildProcess": ["package.json", "tsconfig.json"] },
+                "outputs": { "artifacts": [], "verify": null },
+                "depends": [],
+                "executor": {}
+            }
+        }
+    }"#;
+    let manifests = vec![(
+        PathBuf::from("test/build-manifest.json"),
+        serde_json::from_str(json).unwrap(),
+    )];
+
+    let constellation = build_constellation(&manifests).expect("build constellation");
+
+    // Changing package.json (a buildProcess input) should affect the step
+    let plan = plan_from_changes(&constellation, &["package.json".to_string()])
+        .expect("plan");
+    assert!(!plan.is_empty(), "package.json change should affect step via buildProcess");
+    assert_eq!(plan.total_steps(), 1, "exactly one step should be affected");
+
+    // Also verify that changing tsconfig.json works
+    let plan2 = plan_from_changes(&constellation, &["tsconfig.json".to_string()])
+        .expect("plan");
+    assert!(!plan2.is_empty(), "tsconfig.json change should affect step via buildProcess");
+
+    // And that unrelated files don't match
+    let plan3 = plan_from_changes(&constellation, &["unrelated.txt".to_string()])
+        .expect("plan");
+    assert!(plan3.is_empty(), "unrelated file should not affect step");
 }

@@ -1,61 +1,28 @@
 //! Build manifest types — the constellations that hang in the firmament.
 //!
 //! Reads the existing `build-manifest.json` format from the Elohim monorepo.
+//! Types are generated from `elohim/rakia/schemas/v1/build-manifest.schema.json`
+//! (see `generated_types`). Hand-writing types that mirror the schema is
+//! forbidden — drift between schema and code is the IoC enforcement boundary.
 
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-
-/// A build manifest — declares what a project builds, its inputs, outputs,
-/// and dependencies on other build steps.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildManifest {
-    pub manifest_version: String,
-    pub pipeline: String,
-    pub description: String,
-    pub steps: BTreeMap<String, BuildStep>,
-    #[serde(default)]
-    pub gate: serde_json::Value,
-    #[serde(default)]
-    pub deployment: serde_json::Value,
-}
-
-/// A single build step within a manifest.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildStep {
-    pub description: String,
-    pub inputs: BuildInputs,
-    pub outputs: BuildOutputs,
-    #[serde(default)]
-    pub depends: Vec<String>,
-    #[serde(default)]
-    pub executor: serde_json::Value,
-}
-
-/// Declared inputs for a build step — source globs and build process files.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildInputs {
-    pub sources: Vec<String>,
-    #[serde(default)]
-    pub build_process: Vec<String>,
-}
-
-/// Declared outputs for a build step.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildOutputs {
-    pub artifacts: Vec<String>,
-    pub verify: Option<String>,
-}
+pub use crate::generated_types::{
+    BuildExecutor,
+    BuildManifest,
+    DeploymentConfig as BuildDeployment,
+    DeploymentTarget,
+    GateConfig as BuildGate,
+    GateProject,
+    Step as BuildStep,
+    StepInputs as BuildInputs,
+    StepOutputs as BuildOutputs,
+};
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn parse_existing_manifest_format() {
+    fn parse_minimal_manifest() {
         let json = r#"{
             "manifestVersion": "1.0",
             "pipeline": "elohim-orchestrator",
@@ -71,16 +38,35 @@ mod tests {
                         "artifacts": [],
                         "verify": null
                     },
-                    "depends": []
+                    "depends": [],
+                    "executor": { "stage": "lint", "function": null }
                 }
-            },
-            "gate": {},
-            "deployment": {}
+            }
         }"#;
 
-        let manifest: BuildManifest = serde_json::from_str(json).unwrap();
-        assert_eq!(manifest.pipeline, "elohim-orchestrator");
-        assert_eq!(manifest.steps.len(), 1);
-        assert!(manifest.steps.contains_key("lint"));
+        let m: BuildManifest = serde_json::from_str(json).expect("parse");
+        assert_eq!(m.pipeline, "elohim-orchestrator");
+        assert_eq!(m.steps.len(), 1);
+        let lint = m.steps.get("lint").expect("lint exists");
+        assert_eq!(lint.inputs.sources, vec!["**/Jenkinsfile*"]);
+        assert_eq!(lint.depends.len(), 0);
+        // Executor present, with stage="lint" and function=None
+        assert_eq!(lint.executor.stage.as_deref(), Some("lint"));
+        assert!(lint.executor.function.is_none());
+    }
+
+    #[test]
+    fn parse_real_manifest_app_elohim_app() {
+        // Sanity: a real manifest from the repo parses cleanly through generated types
+        // CARGO_MANIFEST_DIR = <repo-root>/elohim/rakia/rakia-core
+        // target path  = <repo-root>/app/elohim-app/build-manifest.json
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../app/elohim-app/build-manifest.json");
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("read {path:?}: {e}"));
+        let m: BuildManifest = serde_json::from_str(&text)
+            .unwrap_or_else(|e| panic!("parse: {e}"));
+        assert_eq!(m.pipeline, "elohim");
+        assert!(!m.steps.is_empty());
     }
 }

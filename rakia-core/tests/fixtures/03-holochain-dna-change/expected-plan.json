@@ -1,0 +1,10 @@
+{
+  "expectedSteps": [
+    "elohim-edge:build-edge-image",
+    "elohim-genesis:seed-content",
+    "elohim-holochain:build-dna-wasm",
+    "elohim-holochain:build-happ",
+    "elohim-holochain:schema-dna",
+    "elohim-steward:cargo-build-steward"
+  ]
+}

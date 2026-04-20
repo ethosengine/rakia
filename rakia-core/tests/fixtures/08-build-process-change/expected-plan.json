@@ -1,0 +1,7 @@
+{
+  "expectedSteps": [
+    "elohim-genesis:seed-content",
+    "elohim:build-angular",
+    "elohim:build-site-image"
+  ]
+}

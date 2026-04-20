@@ -31,6 +31,12 @@ pub enum ChangeError {
     /// Generic gix error.
     #[error("gix error: {0}")]
     Gix(String),
+    /// Repository discovery failed.
+    #[error("repo discovery failed: {0}")]
+    Repo(String),
+    /// Ref resolution failed.
+    #[error("ref resolution failed: {0}")]
+    Resolve(String),
 }
 
 /// Compute the list of changed file paths between two revisions.
@@ -122,4 +128,52 @@ pub fn changed_paths_since(
         .map_err(|e| ChangeError::Diff(e.to_string()))?;
 
     Ok(changed.into_iter().collect())
+}
+
+/// Resolve a ref or rev-spec (e.g. "HEAD", "main", "abc1234", "refs/notes/...")
+/// to a 40-char hex commit SHA.
+pub fn resolve_ref(repo_path: &Path, refspec: &str) -> Result<String, ChangeError> {
+    let repo = gix::open(repo_path).map_err(|e| ChangeError::Repo(e.to_string()))?;
+    let commit = repo
+        .rev_parse_single(refspec)
+        .map_err(|e| ChangeError::Resolve(format!("{e}")))?;
+    Ok(commit.to_hex().to_string())
+}
+
+/// Return the commit SHA that HEAD currently points to.
+pub fn head_commit(repo_path: &Path) -> Result<String, ChangeError> {
+    resolve_ref(repo_path, "HEAD")
+}
+
+#[cfg(test)]
+mod resolve_tests {
+    use super::*;
+    use std::process::Command;
+    use tempfile::TempDir;
+
+    fn init_repo() -> (TempDir, std::path::PathBuf) {
+        let dir = TempDir::new().expect("temp");
+        let path = dir.path().to_path_buf();
+        Command::new("git").args(["init", "-q"]).current_dir(&path).status().expect("init");
+        Command::new("git").args(["config", "user.email", "t@t.t"]).current_dir(&path).status().expect("");
+        Command::new("git").args(["config", "user.name", "t"]).current_dir(&path).status().expect("");
+        Command::new("git").args(["commit", "--allow-empty", "-q", "-m", "init"]).current_dir(&path).status().expect("commit");
+        (dir, path)
+    }
+
+    #[test]
+    fn resolve_head_returns_40_hex() {
+        let (_keep, path) = init_repo();
+        let sha = head_commit(&path).expect("head");
+        assert_eq!(sha.len(), 40);
+        assert!(sha.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn resolve_ref_matches_head_for_head() {
+        let (_keep, path) = init_repo();
+        let from_head = head_commit(&path).expect("head");
+        let from_resolve = resolve_ref(&path, "HEAD").expect("resolve");
+        assert_eq!(from_head, from_resolve);
+    }
 }
