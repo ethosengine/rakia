@@ -49,11 +49,7 @@ pub enum ChangeError {
 /// included so that downstream gates on either side get a true positive.
 ///
 /// Uses gix's tree diff with explicit rewrite tracking — no `git` binary shell-out.
-pub fn changed_paths_since(
-    repo_path: &Path,
-    baseline_rev: &str,
-    head_rev: &str,
-) -> Result<Vec<String>, ChangeError> {
+pub fn changed_paths_since(repo_path: &Path, baseline_rev: &str, head_rev: &str) -> Result<Vec<String>, ChangeError> {
     let repo = gix::open(repo_path).map_err(|e| ChangeError::OpenRepo(e.to_string()))?;
 
     let baseline_id = repo
@@ -84,12 +80,8 @@ pub fn changed_paths_since(
         .try_into_commit()
         .map_err(|e| ChangeError::Gix(e.to_string()))?;
 
-    let baseline_tree = baseline_commit
-        .tree()
-        .map_err(|e| ChangeError::Gix(e.to_string()))?;
-    let head_tree = head_commit
-        .tree()
-        .map_err(|e| ChangeError::Gix(e.to_string()))?;
+    let baseline_tree = baseline_commit.tree().map_err(|e| ChangeError::Gix(e.to_string()))?;
+    let head_tree = head_commit.tree().map_err(|e| ChangeError::Gix(e.to_string()))?;
 
     let mut changed: BTreeSet<String> = BTreeSet::new();
 
@@ -154,10 +146,26 @@ mod resolve_tests {
     fn init_repo() -> (TempDir, std::path::PathBuf) {
         let dir = TempDir::new().expect("temp");
         let path = dir.path().to_path_buf();
-        Command::new("git").args(["init", "-q"]).current_dir(&path).status().expect("init");
-        Command::new("git").args(["config", "user.email", "t@t.t"]).current_dir(&path).status().expect("");
-        Command::new("git").args(["config", "user.name", "t"]).current_dir(&path).status().expect("");
-        Command::new("git").args(["commit", "--allow-empty", "-q", "-m", "init"]).current_dir(&path).status().expect("commit");
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&path)
+            .status()
+            .expect("init");
+        Command::new("git")
+            .args(["config", "user.email", "t@t.t"])
+            .current_dir(&path)
+            .status()
+            .expect("");
+        Command::new("git")
+            .args(["config", "user.name", "t"])
+            .current_dir(&path)
+            .status()
+            .expect("");
+        Command::new("git")
+            .args(["commit", "--allow-empty", "-q", "-m", "init"])
+            .current_dir(&path)
+            .status()
+            .expect("commit");
         (dir, path)
     }
 

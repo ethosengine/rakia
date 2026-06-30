@@ -45,10 +45,7 @@ fn init_repo() -> (TempDir, String) {
         .args(["rev-parse", "HEAD"])
         .output()
         .unwrap();
-    let sha = String::from_utf8(output.stdout)
-        .unwrap()
-        .trim()
-        .to_string();
+    let sha = String::from_utf8(output.stdout).unwrap().trim().to_string();
 
     (dir, sha)
 }
@@ -94,10 +91,7 @@ fn overwrite_baseline_replaces_value() {
         .args(["rev-parse", "HEAD"])
         .output()
         .unwrap();
-    let sha2 = String::from_utf8(output.stdout)
-        .unwrap()
-        .trim()
-        .to_string();
+    let sha2 = String::from_utf8(output.stdout).unwrap().trim().to_string();
 
     baselines::write_baseline(dir.path(), "test-pipeline", &sha2).unwrap();
     let read = baselines::read_baseline(dir.path(), "test-pipeline").unwrap();
@@ -147,8 +141,5 @@ fn migrate_skips_entries_without_commit() {
 
     let migrated = baselines::migrate_baselines(dir.path(), &json_path).unwrap();
     assert_eq!(migrated, vec!["alpha"]);
-    assert_eq!(
-        baselines::read_baseline(dir.path(), "gamma").unwrap(),
-        None
-    );
+    assert_eq!(baselines::read_baseline(dir.path(), "gamma").unwrap(), None);
 }

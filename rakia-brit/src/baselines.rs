@@ -56,11 +56,7 @@ pub fn read_baseline(repo_path: &Path, pipeline: &str) -> Result<Option<String>,
 /// Write a baseline commit for a pipeline.
 ///
 /// Overwrites any previously stored baseline for that pipeline.
-pub fn write_baseline(
-    repo_path: &Path,
-    pipeline: &str,
-    commit_sha: &str,
-) -> Result<(), BaselineError> {
+pub fn write_baseline(repo_path: &Path, pipeline: &str, commit_sha: &str) -> Result<(), BaselineError> {
     let repo = gix::open(repo_path).map_err(|e| BaselineError::OpenRepo(e.to_string()))?;
     let ref_name = format!("{BASELINE_PREFIX}{pipeline}");
 
@@ -88,10 +84,7 @@ pub fn write_baseline(
 /// ```
 ///
 /// Returns the list of pipeline names that were successfully migrated.
-pub fn migrate_baselines(
-    repo_path: &Path,
-    json_path: &Path,
-) -> Result<Vec<String>, BaselineError> {
+pub fn migrate_baselines(repo_path: &Path, json_path: &Path) -> Result<Vec<String>, BaselineError> {
     let content = std::fs::read_to_string(json_path)?;
     let data: serde_json::Value = serde_json::from_str(&content)?;
 

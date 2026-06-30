@@ -78,9 +78,7 @@ impl Constellation {
 ///
 /// Resolves cross-manifest dependencies, validates that all targets exist,
 /// and checks for cycles.
-pub fn build_constellation(
-    manifests: &[(PathBuf, BuildManifest)],
-) -> Result<Constellation, ConstellationError> {
+pub fn build_constellation(manifests: &[(PathBuf, BuildManifest)]) -> Result<Constellation, ConstellationError> {
     let mut steps = BTreeMap::new();
 
     // Phase 1: collect all steps with qualified names
@@ -150,26 +148,18 @@ fn has_cycle(constellation: &Constellation) -> bool {
         Black,
     }
 
-    let mut colors: BTreeMap<&str, Color> = constellation
-        .steps
-        .keys()
-        .map(|k| (k.as_str(), Color::White))
-        .collect();
+    let mut colors: BTreeMap<&str, Color> = constellation.steps.keys().map(|k| (k.as_str(), Color::White)).collect();
 
-    fn dfs<'a>(
-        node: &'a str,
-        constellation: &'a Constellation,
-        colors: &mut BTreeMap<&'a str, Color>,
-    ) -> bool {
+    fn dfs<'a>(node: &'a str, constellation: &'a Constellation, colors: &mut BTreeMap<&'a str, Color>) -> bool {
         colors.insert(node, Color::Gray);
         if let Some(step) = constellation.steps.get(node) {
             for dep in &step.resolved_depends {
-                match colors.get(dep.as_str()) {
+                // `.copied()` releases the immutable borrow of `colors` before the
+                // guard, so the recursive `dfs` can take `colors` mutably (Color: Copy).
+                match colors.get(dep.as_str()).copied() {
                     Some(Color::Gray) => return true, // back edge = cycle
-                    Some(Color::White) => {
-                        if dfs(dep, constellation, colors) {
-                            return true;
-                        }
+                    Some(Color::White) if dfs(dep, constellation, colors) => {
+                        return true;
                     }
                     _ => {}
                 }
@@ -205,14 +195,11 @@ pub fn plan_from_changes(
         let glob_set = build_glob_set(&all_patterns)?;
         for path in changed_paths {
             if glob_set.is_match(path) {
-                affected
-                    .entry(name.clone())
-                    .or_default()
-                    .push(AffectedReason {
-                        kind: Kind::ChangedFile,
-                        path: Some(path.clone()),
-                        upstream: None,
-                    });
+                affected.entry(name.clone()).or_default().push(AffectedReason {
+                    kind: Kind::ChangedFile,
+                    path: Some(path.clone()),
+                    upstream: None,
+                });
                 break; // one match is enough
             }
         }
@@ -229,14 +216,11 @@ pub fn plan_from_changes(
     while let Some(step_name) = queue.pop_front() {
         for (name, step) in &constellation.steps {
             if step.resolved_depends.contains(&step_name) && !visited.contains(name) {
-                affected
-                    .entry(name.clone())
-                    .or_default()
-                    .push(AffectedReason {
-                        kind: Kind::UpstreamNode,
-                        path: None,
-                        upstream: Some(step_name.clone()),
-                    });
+                affected.entry(name.clone()).or_default().push(AffectedReason {
+                    kind: Kind::UpstreamNode,
+                    path: None,
+                    upstream: Some(step_name.clone()),
+                });
                 visited.insert(name.clone());
                 queue.push_back(name.clone());
             }
@@ -309,9 +293,7 @@ fn topo_sort_affected(
         let mut next_level: Vec<&str> = Vec::new();
         for &completed in &current_level {
             for (name, step) in &constellation.steps {
-                if affected_set.contains(name.as_str())
-                    && step.resolved_depends.iter().any(|d| d == completed)
-                {
+                if affected_set.contains(name.as_str()) && step.resolved_depends.iter().any(|d| d == completed) {
                     if let Some(deg) = in_degree.get_mut(name.as_str()) {
                         *deg = deg.saturating_sub(1);
                         if *deg == 0 {

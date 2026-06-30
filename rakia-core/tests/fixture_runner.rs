@@ -5,13 +5,13 @@
 //! then for each case asserts that `plan_from_changes(constellation, changed_paths)`
 //! produces exactly the expected set of qualified step names.
 
+use rakia_core::build_plan::to_build_plan;
 use rakia_core::constellation::{build_constellation, plan_from_changes};
 use rakia_core::manifest::BuildManifest;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use rakia_core::build_plan::to_build_plan;
 
 fn fixtures_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
@@ -27,8 +27,7 @@ fn load_constellation() -> rakia_core::constellation::Constellation {
             continue;
         }
         let text = fs::read_to_string(&path).expect("read manifest");
-        let m: BuildManifest = serde_json::from_str(&text)
-            .unwrap_or_else(|e| panic!("parse {path:?}: {e}"));
+        let m: BuildManifest = serde_json::from_str(&text).unwrap_or_else(|e| panic!("parse {path:?}: {e}"));
         manifests.push((path, m));
     }
     build_constellation(&manifests).expect("build constellation from snapshot")
@@ -90,8 +89,7 @@ fn run_fixture(case_dir: &Path) {
     );
     let bp_json = serde_json::to_value(&bp).expect("serialize build plan");
 
-    let schema_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../schemas/v1/build-plan.schema.json");
+    let schema_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../schemas/v1/build-plan.schema.json");
     let schema_text = fs::read_to_string(&schema_path).expect("read schema");
     let schema: serde_json::Value = serde_json::from_str(&schema_text).expect("parse schema");
     let validator = jsonschema::draft202012::new(&schema).expect("compile schema");
@@ -127,8 +125,5 @@ fn run_all_fixtures() {
         run_fixture(&path);
         found += 1;
     }
-    assert!(
-        found >= 8,
-        "expected at least 8 fixtures, found {found}"
-    );
+    assert!(found >= 8, "expected at least 8 fixtures, found {found}");
 }

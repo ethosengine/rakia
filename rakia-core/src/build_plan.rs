@@ -48,10 +48,7 @@ pub fn to_build_plan(
                     pipeline: step.pipeline.clone(),
                     name: step.step_name.clone(),
                     qualified_name: step.qualified_name.clone(),
-                    fingerprint: fingerprints
-                        .get(&step.qualified_name)
-                        .cloned()
-                        .unwrap_or_default(),
+                    fingerprint: fingerprints.get(&step.qualified_name).cloned().unwrap_or_default(),
                     depends: step.resolved_depends.clone(),
                     affected_by: reasons.clone(),
                 })
@@ -103,15 +100,7 @@ mod tests {
     fn empty_plan_produces_empty_levels() {
         let plan = TopoPlan { levels: vec![] };
         let fps = BTreeMap::new();
-        let bp = to_build_plan(
-            &plan,
-            "refs/x",
-            &"0".repeat(40),
-            &"1".repeat(40),
-            &[],
-            "0.0.0",
-            &fps,
-        );
+        let bp = to_build_plan(&plan, "refs/x", &"0".repeat(40), &"1".repeat(40), &[], "0.0.0", &fps);
         assert_eq!(bp.plan_version, "1.0");
         assert!(bp.levels.is_empty());
     }
@@ -153,15 +142,7 @@ mod tests {
             levels: vec![vec![(step, vec![reason])]],
         };
         let fps = BTreeMap::new(); // empty
-        let bp = to_build_plan(
-            &plan,
-            "refs/x",
-            &"a".repeat(40),
-            &"b".repeat(40),
-            &[],
-            "0.0.0",
-            &fps,
-        );
+        let bp = to_build_plan(&plan, "refs/x", &"a".repeat(40), &"b".repeat(40), &[], "0.0.0", &fps);
         assert_eq!(bp.levels[0][0].fingerprint, "");
     }
 }

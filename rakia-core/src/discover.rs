@@ -31,10 +31,7 @@ pub fn discover_manifests(root: &Path) -> Result<Vec<(PathBuf, BuildManifest)>, 
     Ok(results)
 }
 
-fn walk_dir(
-    dir: &Path,
-    results: &mut Vec<(PathBuf, BuildManifest)>,
-) -> Result<(), DiscoverError> {
+fn walk_dir(dir: &Path, results: &mut Vec<(PathBuf, BuildManifest)>) -> Result<(), DiscoverError> {
     let entries = std::fs::read_dir(dir)?;
     for entry in entries {
         let entry = entry?;
@@ -48,11 +45,9 @@ fn walk_dir(
             walk_dir(&path, results)?;
         } else if entry.file_name() == "build-manifest.json" {
             let content = std::fs::read_to_string(&path)?;
-            let manifest: BuildManifest = serde_json::from_str(&content).map_err(|e| {
-                DiscoverError::Parse {
-                    path: path.clone(),
-                    source: e,
-                }
+            let manifest: BuildManifest = serde_json::from_str(&content).map_err(|e| DiscoverError::Parse {
+                path: path.clone(),
+                source: e,
             })?;
             results.push((path, manifest));
         }

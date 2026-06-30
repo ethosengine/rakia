@@ -6,15 +6,8 @@
 //! forbidden — drift between schema and code is the IoC enforcement boundary.
 
 pub use crate::generated_types::{
-    BuildExecutor,
-    BuildManifest,
-    DeploymentConfig as BuildDeployment,
-    DeploymentTarget,
-    GateConfig as BuildGate,
-    GateProject,
-    Step as BuildStep,
-    StepInputs as BuildInputs,
-    StepOutputs as BuildOutputs,
+    BuildExecutor, BuildManifest, DeploymentConfig as BuildDeployment, DeploymentTarget, GateConfig as BuildGate,
+    GateProject, Step as BuildStep, StepInputs as BuildInputs, StepOutputs as BuildOutputs,
 };
 
 #[cfg(test)]
@@ -60,12 +53,10 @@ mod tests {
         // Sanity: a real manifest from the repo parses cleanly through generated types
         // CARGO_MANIFEST_DIR = <repo-root>/elohim/rakia/rakia-core
         // target path  = <repo-root>/app/elohim-app/build-manifest.json
-        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../app/elohim-app/build-manifest.json");
-        let text = std::fs::read_to_string(&path)
-            .unwrap_or_else(|e| panic!("read {path:?}: {e}"));
-        let m: BuildManifest = serde_json::from_str(&text)
-            .unwrap_or_else(|e| panic!("parse: {e}"));
+        let path =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../app/elohim-app/build-manifest.json");
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path:?}: {e}"));
+        let m: BuildManifest = serde_json::from_str(&text).unwrap_or_else(|e| panic!("parse: {e}"));
         assert_eq!(m.pipeline, "elohim");
         assert!(!m.steps.is_empty());
     }

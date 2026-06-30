@@ -59,7 +59,9 @@ fn build_constellation_resolves_cross_manifest_deps() {
     assert_eq!(constellation.steps.len(), 3);
 
     let build_angular = constellation.get_step("elohim:build-angular").unwrap();
-    assert!(build_angular.resolved_depends.contains(&"elohim-sophia:build-sophia-umd".to_string()));
+    assert!(build_angular
+        .resolved_depends
+        .contains(&"elohim-sophia:build-sophia-umd".to_string()));
 }
 
 #[test]
@@ -187,18 +189,21 @@ fn build_process_path_match_affects_step() {
     let constellation = build_constellation(&manifests).expect("build constellation");
 
     // Changing package.json (a buildProcess input) should affect the step
-    let plan = plan_from_changes(&constellation, &["package.json".to_string()])
-        .expect("plan");
-    assert!(!plan.is_empty(), "package.json change should affect step via buildProcess");
+    let plan = plan_from_changes(&constellation, &["package.json".to_string()]).expect("plan");
+    assert!(
+        !plan.is_empty(),
+        "package.json change should affect step via buildProcess"
+    );
     assert_eq!(plan.total_steps(), 1, "exactly one step should be affected");
 
     // Also verify that changing tsconfig.json works
-    let plan2 = plan_from_changes(&constellation, &["tsconfig.json".to_string()])
-        .expect("plan");
-    assert!(!plan2.is_empty(), "tsconfig.json change should affect step via buildProcess");
+    let plan2 = plan_from_changes(&constellation, &["tsconfig.json".to_string()]).expect("plan");
+    assert!(
+        !plan2.is_empty(),
+        "tsconfig.json change should affect step via buildProcess"
+    );
 
     // And that unrelated files don't match
-    let plan3 = plan_from_changes(&constellation, &["unrelated.txt".to_string()])
-        .expect("plan");
+    let plan3 = plan_from_changes(&constellation, &["unrelated.txt".to_string()]).expect("plan");
     assert!(plan3.is_empty(), "unrelated file should not affect step");
 }

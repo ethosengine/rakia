@@ -50,10 +50,7 @@ fn head_sha(path: &std::path::Path) -> String {
         .args(["rev-parse", "HEAD"])
         .output()
         .unwrap();
-    String::from_utf8(output.stdout)
-        .unwrap()
-        .trim()
-        .to_string()
+    String::from_utf8(output.stdout).unwrap().trim().to_string()
 }
 
 #[test]

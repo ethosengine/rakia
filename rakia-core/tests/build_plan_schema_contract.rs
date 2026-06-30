@@ -12,8 +12,7 @@ use std::path::PathBuf;
 fn load_schema() -> Value {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let path = manifest_dir.join("../schemas/v1/build-plan.schema.json");
-    let text = fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("read {path:?}: {e}"));
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path:?}: {e}"));
     serde_json::from_str(&text).expect("parse schema")
 }
 
