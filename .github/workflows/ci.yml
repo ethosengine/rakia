@@ -1,0 +1,74 @@
+# CI for rakia — the distributed build substrate.
+#
+# On every push/PR: format, lint, and test the workspace.
+# On `main`: additionally publish rakia-core / rakia-brit to the internal
+# Nexus cargo registry (`elohim`) so downstream consumers (notably `brit`,
+# whose `brit-cli` depends on them) resolve them as ordinary registry
+# dependencies. Publishing is idempotent + 409-safe — a no-op unless the
+# workspace version in Cargo.toml was bumped.
+#
+# Setup prerequisite (one-time, operator): add a repository secret
+# `NEXUS_NPM_TOKEN` holding the CI user's Nexus npm token (the same token used
+# by the monorepo's `ee-nexus-npm-token` Jenkins credential). The token's Nexus
+# user must hold the `cargo-deployer` role (repository-view add/read on
+# cargo-internal). Alternatively provide `CARGO_REGISTRIES_ELOHIM_TOKEN`.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Install Rust (stable + clippy + rustfmt)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup component add clippy rustfmt
+
+      - name: Format check
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
+
+  publish:
+    name: Publish to Nexus (elohim registry)
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Install Rust (stable)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Publish rakia crates (idempotent, 409-safe)
+        env:
+          NEXUS_NPM_TOKEN: ${{ secrets.NEXUS_NPM_TOKEN }}
+          CARGO_REGISTRIES_ELOHIM_TOKEN: ${{ secrets.CARGO_REGISTRIES_ELOHIM_TOKEN }}
+        run: bash scripts/ci/cargo-publish-rakia.sh

@@ -1,0 +1,14 @@
+# .cargo/config.toml — rakia publishes its crates to the internal Nexus
+# cargo registry (`elohim`), the same registry that hosts `elohim-epr` and
+# from which `brit` consumes `rakia-core` / `rakia-brit`.
+#
+# Anonymous read resolves dependencies; a token is only needed to PUBLISH
+# (set CARGO_REGISTRIES_ELOHIM_TOKEN, or bind a Nexus npm Bearer token to
+# NEXUS_NPM_TOKEN — see scripts/ci/cargo-publish-rakia.sh).
+#
+# rakia's own dependencies (gix, serde, …) resolve from crates.io directly;
+# we deliberately do NOT mirror crates.io here so rakia's build does not
+# depend on Nexus uptime.
+
+[registries.elohim]
+index = "sparse+https://nexus.ethosengine.com/repository/cargo-internal/"
