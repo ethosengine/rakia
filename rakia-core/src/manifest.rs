@@ -50,11 +50,19 @@ mod tests {
 
     #[test]
     fn parse_real_manifest_app_elohim_app() {
-        // Sanity: a real manifest from the repo parses cleanly through generated types
+        // Sanity: a real manifest from the monorepo parses cleanly through generated types.
+        // The target path is monorepo-relative, so this only runs when rakia is checked out
+        // inside the elohim monorepo. In a standalone checkout (e.g. rakia's own CI) the file
+        // is absent, so the check is skipped rather than failed — hermetic parsing coverage
+        // lives in the inline-JSON test above.
         // CARGO_MANIFEST_DIR = <repo-root>/elohim/rakia/rakia-core
         // target path  = <repo-root>/app/elohim-app/build-manifest.json
         let path =
             std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../app/elohim-app/build-manifest.json");
+        if !path.exists() {
+            eprintln!("skipping parse_real_manifest_app_elohim_app: {path:?} not present (standalone checkout)");
+            return;
+        }
         let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path:?}: {e}"));
         let m: BuildManifest = serde_json::from_str(&text).unwrap_or_else(|e| panic!("parse: {e}"));
         assert_eq!(m.pipeline, "elohim");
