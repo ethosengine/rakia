@@ -17,7 +17,19 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../../../../');
 const SCHEMA_PATH = resolve(__dirname, '../v1/build-manifest.schema.json');
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'target', 'dist', 'build', '.superpowers']);
+// `.claude`/`.codex` hold transient agent worktrees whose checked-out manifests
+// lag the schema — scanning them makes this gate's verdict depend on session
+// debris rather than the repo.
+const SKIP_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'target',
+  'dist',
+  'build',
+  '.superpowers',
+  '.claude',
+  '.codex',
+]);
 
 async function findManifests(dir, results = []) {
   const entries = await readdir(dir, { withFileTypes: true });

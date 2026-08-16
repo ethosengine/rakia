@@ -4,7 +4,12 @@
   "title": "BuildManifest",
   "description": "Declares build steps, inputs, outputs, and dependencies for a pipeline",
   "type": "object",
-  "required": ["manifestVersion", "pipeline", "description", "steps"],
+  "required": [
+    "manifestVersion",
+    "pipeline",
+    "description",
+    "steps"
+  ],
   "additionalProperties": false,
   "properties": {
     "manifestVersion": {
@@ -15,7 +20,7 @@
     "pipeline": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "Pipeline name — must match orchestrator's pipeline identifier"
+      "description": "Pipeline name \u2014 must match orchestrator's pipeline identifier"
     },
     "description": {
       "type": "string",
@@ -29,7 +34,9 @@
     "steps": {
       "type": "object",
       "minProperties": 1,
-      "additionalProperties": { "$ref": "#/$defs/step" },
+      "additionalProperties": {
+        "$ref": "#/$defs/step"
+      },
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9-]*$"
       },
@@ -42,12 +49,49 @@
     "gate": {
       "$ref": "#/$defs/gateConfig",
       "description": "Changeset-gate configuration. Maps logical project names to the directories and steps rakia monitors for change detection."
+    },
+    "jenkinsPath": {
+      "type": "string",
+      "description": "Jenkins job path that builds this pipeline"
+    },
+    "jenkinsJob": {
+      "type": "string",
+      "description": "Explicit Jenkins job name override"
+    },
+    "jenkinsBranch": {
+      "type": "string",
+      "description": "Explicit Jenkins branch override"
+    },
+    "dependsOn": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Upstream pipeline names this pipeline depends on"
+    },
+    "triggersGenesis": {
+      "type": "boolean",
+      "description": "Whether a build of this pipeline dispatches the genesis pipeline"
+    },
+    "cascades": {
+      "type": "boolean",
+      "description": "Whether downstream dependents are dispatched after this pipeline"
+    },
+    "longRunning": {
+      "type": "boolean",
+      "description": "Marks a pipeline whose builds are expected to exceed normal wait windows"
     }
   },
   "$defs": {
     "step": {
       "type": "object",
-      "required": ["description", "inputs", "outputs", "depends", "executor"],
+      "required": [
+        "description",
+        "inputs",
+        "outputs",
+        "depends",
+        "executor"
+      ],
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -61,8 +105,10 @@
         },
         "depends": {
           "type": "array",
-          "items": { "type": "string" },
-          "description": "Step dependencies — bare name for same-manifest, 'pipeline:step' for cross-manifest"
+          "items": {
+            "type": "string"
+          },
+          "description": "Step dependencies \u2014 bare name for same-manifest, 'pipeline:step' for cross-manifest"
         },
         "executor": {
           "$ref": "#/$defs/buildExecutor"
@@ -71,12 +117,17 @@
     },
     "stepInputs": {
       "type": "object",
-      "required": ["sources", "buildProcess"],
+      "required": [
+        "sources",
+        "buildProcess"
+      ],
       "additionalProperties": false,
       "properties": {
         "sources": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "Glob patterns for source files (relative to repo root)"
         },
         "buildProcess": {
@@ -85,22 +136,29 @@
             "type": "string",
             "pattern": "^[^@]+(@[a-zA-Z][a-zA-Z0-9_]*)?$"
           },
-          "description": "References to build logic — 'File@functionName' for function hash, 'File' for whole-file hash"
+          "description": "References to build logic \u2014 'File@functionName' for function hash, 'File' for whole-file hash"
         }
       }
     },
     "stepOutputs": {
       "type": "object",
-      "required": ["artifacts"],
+      "required": [
+        "artifacts"
+      ],
       "additionalProperties": false,
       "properties": {
         "artifacts": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "Named output artifacts this step produces"
         },
         "verify": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "Shell command to confirm artifact was produced"
         }
       }
@@ -108,11 +166,11 @@
     "buildExecutor": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Execution dispatch metadata. The `kind` field is intentionally extensible — Stage 2 of rakia adds kinds (experienceStory, containerImage, composition, ...) without bumping the schema version. Peers tolerate unknown kinds. Closing kind to a fixed enum would fragment the contract over time.",
+      "description": "Execution dispatch metadata. The `kind` field is intentionally extensible \u2014 Stage 2 of rakia adds kinds (experienceStory, containerImage, composition, ...) without bumping the schema version. Peers tolerate unknown kinds. Closing kind to a fixed enum would fragment the contract over time.",
       "properties": {
         "kind": {
           "type": "string",
-          "description": "Discriminator for rakia-native execution dispatch. Known values today: shell, rustCargo, pnpm, noOp. Extensible — future kinds (experienceStory, containerImage, composition) are added without a schema-version bump. Peers MUST tolerate unknown kinds."
+          "description": "Discriminator for rakia-native execution dispatch. Known values today: shell, rustCargo, pnpm, noOp. Extensible \u2014 future kinds (experienceStory, containerImage, composition) are added without a schema-version bump. Peers MUST tolerate unknown kinds."
         },
         "command": {
           "type": "string",
@@ -132,16 +190,21 @@
         },
         "args": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "Optional CLI arguments appended to the executor invocation."
         },
         "stage": {
           "type": "string",
-          "description": "Jenkins stage name — legacy Jenkins dispatch binding. Present in all current manifests; will be optional once rakia-executor replaces Jenkins."
+          "description": "Jenkins stage name \u2014 legacy Jenkins dispatch binding. Present in all current manifests; will be optional once rakia-executor replaces Jenkins."
         },
         "function": {
-          "type": ["string", "null"],
-          "description": "Jenkinsfile helper function name — legacy Jenkins dispatch binding. Null if the stage is implemented inline."
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Jenkinsfile helper function name \u2014 legacy Jenkins dispatch binding. Null if the stage is implemented inline."
         }
       }
     },
@@ -153,13 +216,17 @@
         "targets": {
           "type": "object",
           "description": "Map of environment name (e.g. alpha, staging) to deployment target config",
-          "additionalProperties": { "$ref": "#/$defs/deploymentTarget" }
+          "additionalProperties": {
+            "$ref": "#/$defs/deploymentTarget"
+          }
         }
       }
     },
     "deploymentTarget": {
       "type": "object",
-      "required": ["healthCheck"],
+      "required": [
+        "healthCheck"
+      ],
       "additionalProperties": false,
       "properties": {
         "healthCheck": {
@@ -177,13 +244,17 @@
         "projects": {
           "type": "object",
           "description": "Map of logical gate-project name to gate config. Keys are arbitrary identifiers used by the orchestrator.",
-          "additionalProperties": { "$ref": "#/$defs/gateProject" }
+          "additionalProperties": {
+            "$ref": "#/$defs/gateProject"
+          }
         }
       }
     },
     "gateProject": {
       "type": "object",
-      "required": ["dir"],
+      "required": [
+        "dir"
+      ],
       "additionalProperties": false,
       "properties": {
         "dir": {
@@ -192,8 +263,64 @@
         },
         "steps": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "Step IDs in this manifest that this gate project is responsible for. Omit to associate with all steps."
+        },
+        "run": {
+          "type": "object",
+          "required": [
+            "kind",
+            "recipe"
+          ],
+          "additionalProperties": false,
+          "description": "Typed local-gate execution: which just recipe runs this gate project (gate-runner.mjs is the consumer)",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "just",
+                "root-just"
+              ],
+              "description": "just = recipe in the project dir's justfile; root-just = recipe in the repo-root justfile"
+            },
+            "recipe": {
+              "type": "string",
+              "description": "Recipe name to invoke"
+            },
+            "cargo": {
+              "type": "object",
+              "required": [
+                "profile",
+                "rustflags"
+              ],
+              "additionalProperties": false,
+              "description": "Native-cargo contract: resolves the cargo-pool slot and RUSTFLAGS so the gate cannot drift from the pool discipline",
+              "properties": {
+                "workspace": {
+                  "type": "string",
+                  "description": "Cargo-pool family workspace key (slot derived)"
+                },
+                "targetDir": {
+                  "type": "string",
+                  "description": "Explicit CARGO_TARGET_DIR (used where the pool slot is not applicable)"
+                },
+                "profile": {
+                  "type": "string",
+                  "description": "Cargo profile (dev/release)"
+                },
+                "rustflags": {
+                  "type": "string",
+                  "description": "RUSTFLAGS for this gate; empty string means CLEAR, not inherit"
+                }
+              }
+            }
+          }
+        },
+        "inputs": {
+          "$ref": "#/$defs/stepInputs",
+          "description": "Optional content-hash inputs for gate-level change detection (same shape as step inputs)"
         }
       }
     }
