@@ -31,6 +31,33 @@ P2P task dispatch using the same libp2p infrastructure as elohim-storage and ste
 - **Result protocol:** `/rakia/result/1.0.0` — peer returns attested build output
 - Same 4-byte BE length + MessagePack framing as existing shard/sync protocols
 
+**Every dispatch runs on someone's machine — so claim and dispatch carry a compute envelope.**
+Derived from the 2026-08-29 devworkspace OOM (one hot `rustc` + seven linkers; the container's
+`memory.oom.group=1` turned a single OOM into a whole-workspace restart). The genesis and the
+field-by-field mapping are in the monorepo backlog entry
+`genesis/data/timeline/backlog/2026-08-29-compute-envelope-virtual-peer-contract.md`
+(`epr:compute-envelope-virtual-peer-contract`); the governance side is
+`epr:alpha-test-bench-compute-envelope` and the value side `epr:rea-compute-commitment-primitive`.
+The three protocols each carry one half of the contract:
+
+- `/rakia/claim` — the **provider's envelope**: what the peer consents to lend (`memory_Mi`,
+  `cpu_m`, disk, egress, wall-clock window — the same units as
+  `genesis/data/rakia/compute-capacity.json` `stewardCommitments[].limits`) and its **protected
+  set** (its own conductor, storage, family sessions — declared, never inferred).
+- `/rakia/dispatch` — the **step's requirement** (`buildExecutor.envelope`: peak memory, jobs —
+  note `buildExecutor` is `additionalProperties: false`, so this is a schema-version bump, not a
+  free extension) and the **recipient's shed order** (what the step can lose first: compile
+  trees before caches before state).
+- `/rakia/result` — the **reciprocity ledger**: a shed or a breach is an `EconomicEvent`
+  `bounded_by` the `delegates-compute` commitment between provider and recipient; "I had to
+  defer" is a `FeedbackSignal`. Default accrues on-chain, not in a builder log.
+
+Mechanically the provider runs each dispatched step in its own cgroup sub-tree with
+`memory.max` = the envelope and `oom.group=1` *inside* it (group-kill is correct at the guest
+boundary and wrong at the host boundary) — the household mesh proves that rung first
+(`ram-guard` + `hc-mesh.sh`, rung (a) of the backlog entry). A builder that ignores its envelope
+fails the mastery gate below the same way an inconsistent attester does.
+
 ### Threshold attestation
 
 N of M diverse peers must attest before an artifact's reach can be elevated. Diversity means:
@@ -58,10 +85,12 @@ Manifests graduate from filesystem to DHT. A commit that changes a `build-manife
 - Reproducible builds for at least Rust and WASM targets
 - brit Phase 2 (ContentNode adapter) for manifest-as-ContentNode
 - elohim-storage P2P infrastructure stable (swarm, discovery, peer tracking)
+- Per-guest compute envelopes proven on the household mesh (cgroup sub-tree per peer, `ram-guard` shedding guests by peer id) — `epr:compute-envelope-virtual-peer-contract` rung (a)
 
 ## Sprint Sketch (to be decomposed when Stage 1 nears completion)
 
 1. **rakia-peer foundation** — claim/dispatch/result protocols on existing libp2p swarm
+   - claim carries the provider envelope + protected set; dispatch carries the step requirement + shed order; result carries sheds/breaches as `bounded_by` events (see *compute envelope* above)
 2. **Multi-builder orchestration** — same manifest built by N peers, results collected
 3. **Threshold attestation** — N of M agreement logic, diversity requirements
 4. **Builder reputation** — capability claims, mastery gate, affinity tracking

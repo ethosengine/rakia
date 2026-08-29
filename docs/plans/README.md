@@ -43,7 +43,7 @@ Multiple peers build. Threshold attestation. Jenkins is one builder among many. 
 
 **Capability unlocked:** Build diversity. No single builder is trusted.
 
-See [stage-2-canopy.md](stage-2-canopy.md) for details.
+See [stage-2-canopy.md](stage-2-canopy.md) for details — including the **compute envelope** that every claim/dispatch/result must carry once a build runs on a peer's machine (monorepo backlog `epr:compute-envelope-virtual-peer-contract`, born from the 2026-08-29 workspace OOM).
 
 ### Stage 3: Forest (aspirational)
 
