@@ -1,0 +1,324 @@
+{
+  "$id": "epr:schema:rakia:release-manifest:v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReleaseManifest",
+  "description": "A runtime release published as an EPR object on the content dataplane — artifact blob CIDs plus the compatibility envelope, provenance, and adoption discipline a peer needs to verify and adopt it locally. One manifest per version; the release channel is its content id and the channel's canonical head is the current release. Rides the existing `Content` entry type via the `metadata_json` valve (kind discriminator) — DNA-hash-NEUTRAL. Design: genesis/docs/superpowers/specs/2026-09-01-runtime-artifacts-elected-content-design.md §5/§8.",
+  "$comment": "OPEN BY DESIGN. Unlike build-manifest/build-plan (repo-local, single-version, `additionalProperties: false`), a release manifest crosses the wire between MIXED-VERSION peers. The compatibility envelope's additive floor (spec §8.2) says a release may ADD fields but never remove or repurpose them within a lineage window — so objects here stay open and consumers MUST tolerate unknown properties. The same reasoning the BuildManifest schema records for its extensible `buildExecutor.kind`. Producers that want typo-detection run a strict lint pass (genesis/a2o/scripts/epr-release-package.ts --strict) rather than closing the schema.",
+  "type": "object",
+  "required": [
+    "kind",
+    "channelId",
+    "artifactClass",
+    "artifacts",
+    "appliesTo",
+    "envelope",
+    "provenance",
+    "declaredReach",
+    "adoptionDiscipline"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "const": "release-manifest",
+      "description": "Discriminator carried in the Content entry's `metadata_json`. Identifies this body as a release manifest without a new DHT entry type."
+    },
+    "manifestVersion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Schema version for the manifest body. Optional — absent means 1.0. Bumps only on a NON-additive shape change, which by §8.2 is a declared fork or a rung-6 migration, never an ordinary release."
+    },
+    "channelId": {
+      "$ref": "#/$defs/channelId",
+      "description": "The release channel this manifest is a version of. The channel is a content id; its canonical head is the channel's current release."
+    },
+    "artifactClass": {
+      "type": "string",
+      "enum": [
+        "coordinator-bundle",
+        "config-epr",
+        "storage-binary",
+        "happ-bundle"
+      ],
+      "description": "What kind of runtime artifact this release carries. Determines the apply vehicle: coordinator-bundle → sync_coordinators hot-swap; config-epr → runtime-config reload; storage-binary → exe-slot swap (LOCAL and MESH rungs only, spec §9); happ-bundle → the install path for already-joined or re-installing peers."
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/artifact"
+      },
+      "description": "The release's bytes, one entry per blob. Every blob MUST be fetchable by `blobCid` from the peer the packager PUT it to before the packager exits 0."
+    },
+    "appliesTo": {
+      "$ref": "#/$defs/appliesTo",
+      "description": "The installed reality this release binds to. Checked at verify time against the adopting peer's runtime passport (GET /version) — the same per-role lineage refusal happ_manager already enforces, moved to verify time (spec §6.3, §8.3)."
+    },
+    "envelope": {
+      "$ref": "#/$defs/envelope",
+      "description": "The compatibility envelope — machine-checkable at verify time. Variety lives above it; unity is enforced at it (spec §8)."
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance",
+      "description": "Who built this, with what, from where. `buildInfo` is the artifact's OWN self-reported build info — never the pin tag, which the conductor-pin-ships-base-binary incident proved untrustworthy."
+    },
+    "declaredReach": {
+      "$ref": "#/$defs/reach",
+      "description": "The audience this release declares. The reach spec's narrow-never-widen law applies to runtime heads verbatim: an experiment channel can never widen its own audience; promotion upward is a ceremony act carrying evidence."
+    },
+    "adoptionDiscipline": {
+      "$ref": "#/$defs/adoptionDiscipline",
+      "description": "Constitutional artifact of the ceremony, notarized alongside the release — NOT a per-peer preference (spec §5, reclassified from Private(B) by the 2026-09-01 course-set)."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Optional human-readable release note. Never load-bearing for verification."
+    }
+  },
+  "$defs": {
+    "channelId": {
+      "type": "string",
+      "pattern": "^runtime:[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*$",
+      "description": "`runtime:<artifact-class>:<network>:<channel-name>` — e.g. `runtime:coordinators:elohim:commons` (the constitutional head), `runtime:coordinators:elohim:canary-a` (a low-reach experiment), `runtime:config:elohim:commons`, `runtime:happ:elohim:commons`. Channels are reach-scoped from birth. A/B experiments are SIBLING channels, not competing declarations on one channel.",
+      "examples": [
+        "runtime:coordinators:elohim:commons",
+        "runtime:config:elohim:commons",
+        "runtime:happ:elohim:commons",
+        "runtime:storage-binary:elohim:household"
+      ]
+    },
+    "blobCid": {
+      "type": "string",
+      "pattern": "^bafkrei[a-z2-7]{52}$",
+      "description": "CIDv1, raw codec (0x55), sha2-256 multihash, base32-lower — the canonical address for blob bytes (`Cid::new_v1(0x55, Sha2_256(bytes))`, elohim-storage/src/epr_codec.rs). A bare `sha256-<hex>` is the LEGACY blob-path form and MUST NOT appear in a `cid` field."
+    },
+    "sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase hex sha2-256 of the artifact bytes. Non-addressing use only: byte-equality verification and the legacy `/blob/{hash}` PUT path. The address is `blobCid`."
+    },
+    "dnaHash": {
+      "type": "string",
+      "pattern": "^uhC0k[A-Za-z0-9_-]{48}$",
+      "description": "Holochain DnaHash (`uhC0k…`). Covers integrity zomes + modifiers only — a coordinator-only change does NOT move it."
+    },
+    "wasmHash": {
+      "type": "string",
+      "pattern": "^uhCok[A-Za-z0-9_-]{48}$",
+      "description": "Holochain WasmHash (`uhCok…`). This is the drift unit for coordinator-zome changes, which are invisible to the DNA hash."
+    },
+    "artifact": {
+      "type": "object",
+      "required": [
+        "blobCid",
+        "bytes",
+        "sha256",
+        "filename"
+      ],
+      "properties": {
+        "blobCid": {
+          "$ref": "#/$defs/blobCid",
+          "description": "Content address of these bytes on the blob plane. Transport affinity is iroh (iroh-blobs ALPN leg); coordinator bundles run 1–64 MiB."
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Exact byte length of the artifact. A fetch that yields a different length is a typed refusal, never a retry."
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256Hex",
+          "description": "sha2-256 of the same bytes, for byte-equality verification and the legacy blob PUT path."
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^/\\\\]+$",
+          "description": "Base name the artifact is applied under. A bare name — never a path; the apply vehicle owns placement."
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Optional content type recorded at PUT time (default application/octet-stream)."
+        },
+        "role": {
+          "type": "string",
+          "description": "Optional role this artifact belongs to, for multi-artifact releases (e.g. one coordinator wasm per role)."
+        }
+      }
+    },
+    "appliesTo": {
+      "type": "object",
+      "required": [
+        "roles"
+      ],
+      "properties": {
+        "roles": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/roleBinding"
+          },
+          "description": "Role name → the installed DNA/coordinator reality this release binds to. Role names are the hApp manifest's (`lamad`, `imagodei`, `mishpat`, `infrastructure`, `node_registry`)."
+        }
+      }
+    },
+    "roleBinding": {
+      "type": "object",
+      "required": [
+        "dnaHash",
+        "coordinatorWasmHashes"
+      ],
+      "properties": {
+        "dnaHash": {
+          "$ref": "#/$defs/dnaHash",
+          "description": "The role's DNA hash. Crossing this line is rung 6's migration ceremony, structurally REFUSED at verify time here (spec §8.3)."
+        },
+        "coordinatorWasmHashes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/wasmHash"
+          },
+          "uniqueItems": true,
+          "description": "The role's coordinator wasm hashes, sorted. For a coordinator-bundle release these are the hashes the release SUPERSEDES (what it applies onto) — not what it installs."
+        },
+        "coordinatorZomes": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/wasmHash"
+          },
+          "description": "Optional zome name → wasm hash map, the shape the runtime passport reports. Additive detail over `coordinatorWasmHashes`, which stays the normative field."
+        }
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "required": [
+        "wireEpochs",
+        "lineageParentCid",
+        "additiveOnly"
+      ],
+      "properties": {
+        "wireEpochs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "Protocol wire-format epochs this release SPEAKS — the sync-state contract's epoch-before-position axis (spec §8.1). A release that speaks more than one epoch is what lets mixed-version peers keep talking. NOT the publisher boot epoch from p2p/sync_state.rs, which is a per-process runtime value."
+        },
+        "lineageParentCid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The previous release's CID on this channel, or null for a channel's first release. A HINT ONLY: the adopting peer verifies it against the channel's L2 version chain (the content_id anchor); a mismatch is a typed refusal, never an accepted envelope (spec §6.3)."
+        },
+        "additiveOnly": {
+          "type": "boolean",
+          "description": "The `serde(default)` additive-wire floor: true asserts this release only ADDS wire fields within the lineage window. A removal or repurposing beyond the floor is a declared fork or a rung-6 migration — never an accepted envelope (spec §8.2)."
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "builderAgent",
+        "toolchain",
+        "buildInfo",
+        "builtFrom"
+      ],
+      "properties": {
+        "builderAgent": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Who built the artifact. A builder's own attestation never suffices to EARN its release (concern C1, anti-self-election)."
+        },
+        "toolchain": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Toolchain identity used to produce the artifact (e.g. `rustc 1.90.0 (stable)`, `holochain 0.6.2 / hc 0.6.2`)."
+        },
+        "buildInfo": {
+          "type": "object",
+          "description": "The artifact's OWN self-reported build info, verbatim — e.g. the `GET /version` build envelope for a storage binary. This closes the base-vs-fork axis the conductor-pin-ships-base-binary incident opened: never trust the pin tag."
+        },
+        "builtFrom": {
+          "$ref": "#/$defs/builtFrom"
+        }
+      }
+    },
+    "builtFrom": {
+      "type": "object",
+      "required": [
+        "gitCommit"
+      ],
+      "properties": {
+        "gitCommit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$",
+          "description": "Source commit the artifact was built from."
+        },
+        "gitBranch": {
+          "type": "string",
+          "description": "Optional branch the build was cut on."
+        },
+        "dirty": {
+          "type": "boolean",
+          "description": "True when the working tree carried uncommitted changes at build time. A dirty release is legitimate on a low-reach channel and disqualifying on a commons one — the ceremony decides, this field only refuses to hide it."
+        },
+        "repository": {
+          "type": "string",
+          "description": "Optional repository identity when the artifact is not built from this repo."
+        }
+      }
+    },
+    "reach": {
+      "type": "string",
+      "enum": [
+        "private",
+        "self",
+        "intimate",
+        "trusted",
+        "familiar",
+        "community",
+        "public",
+        "commons"
+      ],
+      "description": "Reach/visibility level, ordered from most restrictive to most open. Source of truth: the DNA-notarized REACH_LEVELS constant in content_store_integrity (elohim/sdk/schemas/v1/enums/reach.schema.json)."
+    },
+    "adoptionDiscipline": {
+      "type": "object",
+      "required": [
+        "soakSecs",
+        "attestationThreshold",
+        "canaryOrder"
+      ],
+      "properties": {
+        "soakSecs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How long an adopting peer must run this release green before it may attest to it."
+        },
+        "attestationThreshold": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many independent soak attestations the channel requires before this release may be declared EARNED. The builder's own never counts (C1)."
+        },
+        "canaryOrder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "Ordered rollout waves — the peers or peer groups that adopt first. An empty list means the channel declares no canary ordering, which is honest absence, not `everyone at once`."
+        }
+      }
+    }
+  }
+}
