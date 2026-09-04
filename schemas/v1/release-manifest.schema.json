@@ -205,6 +205,11 @@
             "$ref": "#/$defs/dnaHash"
           },
           "description": "The ancestry the new DNA's properties declare; migrateFrom MUST be a member (enforced in Rust)."
+        },
+        "constitutionRoot": {
+          "type": "string",
+          "minLength": 1,
+          "description": "happ-lineage only: the constitution this role's migration path is notarized under — the same root the path's migrates-lineage commitment carries (epic §4.1). When the adopting peer's INSTALLED v1 cell declares a root in its DNA modifiers, that installed root is authoritative and this declaration MUST equal it; when it does not, this is the root the path is checked against, so a crossing is never unchecked merely because the v1 cell predates the property. Omitted means the release declares no root — with no installed root either, verify_path skips the check and says so (`root: undeclared`) rather than passing silently."
         }
       }
     },
