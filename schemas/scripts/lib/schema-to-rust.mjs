@@ -156,6 +156,9 @@ function emitEnum(name, values) {
  */
 export function schemaToRust(schema, opts = {}) {
   const enumRegistry = opts.enumRegistry || new Map();
+  // Enums allocated by an EARLIER call over a shared registry were emitted then;
+  // emitting them again here would define the same Rust enum twice.
+  const emittedBefore = new Set(enumRegistry.keys());
   const ctx = {
     path: schema.title || 'Root',
     allocateEnum(prop, fieldPath) {
@@ -199,6 +202,7 @@ export function schemaToRust(schema, opts = {}) {
   }
 
   for (const [name, values] of enumRegistry) {
+    if (emittedBefore.has(name)) continue;
     blocks.push(emitEnum(name, values));
   }
 

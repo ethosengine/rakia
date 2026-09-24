@@ -144,3 +144,20 @@ describe('schemaToRust — enum naming', () => {
     assert.doesNotMatch(out, /AffectedReasonKind/);
   });
 });
+
+describe('schemaToRust — a shared enum registry across schema files', () => {
+  it('emits an enum only in the call that allocated it, never again in a later call', () => {
+    const enumRegistry = new Map();
+    const first = schemaToRust({
+      title: 'First', type: 'object', properties: {},
+      $defs: { run: { type: 'object', required: ['kind'], properties: { kind: { type: 'string', title: 'RunKind', enum: ['a', 'b'] } } } },
+    }, { enumRegistry });
+    const second = schemaToRust({
+      title: 'Second', type: 'object', properties: {},
+      $defs: { reason: { type: 'object', required: ['kind'], properties: { kind: { type: 'string', enum: ['x', 'y'] } } } },
+    }, { enumRegistry });
+    assert.match(first, /pub enum RunKind \{/);
+    assert.doesNotMatch(second, /pub enum RunKind \{/, 'the second file must not re-emit the first file’s enum');
+    assert.match(second, /pub enum Kind \{/);
+  });
+});

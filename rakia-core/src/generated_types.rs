@@ -106,6 +106,55 @@ pub struct GateProject {
     /// Step IDs in this manifest that this gate project is responsible for. Omit to associate with all steps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps: Option<Vec<String>>,
+    /// Typed local-gate execution (gate-runner.mjs is the consumer)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<GateRun>,
+    /// Optional content-hash inputs for gate-level change detection (same shape as step inputs)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inputs: Option<StepInputs>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GateRun {
+    /// just = recipe in the project dir's justfile; root-just = recipe in the repo-root justfile; attested = no local recipe — the gate reads the attestation the component's own CI recorded at the pinned commit
+    pub kind: GateRunKind,
+    /// Recipe name to invoke (just and root-just only)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipe: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cargo: Option<GateCargo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attestation: Option<GateAttestation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GateCargo {
+    /// Cargo-pool family workspace key (slot derived)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<String>,
+    /// Explicit CARGO_TARGET_DIR (used where the pool slot is not applicable)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_dir: Option<String>,
+    /// Cargo profile (dev/release)
+    pub profile: String,
+    /// RUSTFLAGS for this gate; empty string means CLEAR, not inherit
+    pub rustflags: String,
+    /// Extra environment exported around this project's cargo run — never passed through argv. The declaration home for per-project resource caps (CARGO_BUILD_JOBS, RUST_TEST_THREADS) so a heavy crate's gate cannot cross the workspace RAM guard's shed line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<BTreeMap<String, String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAttestation {
+    /// github-checks = GET /repos/{repo}/commits/{sha}/check-runs, the named check's newest run
+    pub provider: AttestationProvider,
+    /// owner/name on the provider
+    pub repo: String,
+    /// The check-run name that stands for 'this commit is attested' (brit: 'Tests pass'; rakia: 'test'; sophia: 'build')
+    pub check: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -128,6 +177,43 @@ pub struct BuildManifest {
     /// Changeset-gate configuration. Maps logical project names to the directories and steps rakia monitors for change detection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gate: Option<GateConfig>,
+    /// Jenkins job path that builds this pipeline
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jenkins_path: Option<String>,
+    /// Explicit Jenkins job name override
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jenkins_job: Option<String>,
+    /// Explicit Jenkins branch override
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jenkins_branch: Option<String>,
+    /// Upstream pipeline names this pipeline depends on
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depends_on: Option<Vec<String>>,
+    /// Whether a build of this pipeline dispatches the genesis pipeline
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub triggers_genesis: Option<bool>,
+    /// Whether downstream dependents are dispatched after this pipeline
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cascades: Option<bool>,
+    /// Marks a pipeline whose builds are expected to exceed normal wait windows
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_running: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum GateRunKind {
+    #[serde(rename = "just")]
+    Just,
+    #[serde(rename = "root-just")]
+    RootJust,
+    #[serde(rename = "attested")]
+    Attested,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AttestationProvider {
+    #[serde(rename = "github-checks")]
+    GithubChecks,
 }
 
 // ======================================================================
