@@ -113,3 +113,34 @@ describe('schemaToRust — $defs and enums', () => {
     assert.match(out, /pub kind: Kind,/);
   });
 });
+
+describe('schemaToRust — enum naming', () => {
+  it('names a string enum by its title when one is given, leaving the field-name slot free', () => {
+    const schema = {
+      title: 'Root',
+      type: 'object',
+      properties: {},
+      $defs: {
+        gateRun: {
+          type: 'object',
+          required: ['kind'],
+          properties: {
+            kind: { type: 'string', title: 'GateRunKind', enum: ['just', 'root-just', 'attested'] },
+          },
+        },
+        affectedReason: {
+          type: 'object',
+          required: ['kind'],
+          properties: {
+            kind: { type: 'string', enum: ['changedFile', 'upstreamNode'] },
+          },
+        },
+      },
+    };
+    const out = schemaToRust(schema);
+    assert.match(out, /pub kind: GateRunKind,/);
+    assert.match(out, /pub enum GateRunKind \{/);
+    assert.match(out, /pub enum Kind \{/, 'the untitled enum still owns the bare field name');
+    assert.doesNotMatch(out, /AffectedReasonKind/);
+  });
+});

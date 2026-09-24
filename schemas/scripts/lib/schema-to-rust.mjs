@@ -159,6 +159,16 @@ export function schemaToRust(schema, opts = {}) {
   const ctx = {
     path: schema.title || 'Root',
     allocateEnum(prop, fieldPath) {
+      // A declared `title` names the enum outright — the schema author owns the Rust name.
+      if (typeof prop.title === 'string' && prop.title.length > 0) {
+        const titled = pascalCase(prop.title);
+        const existingTitled = enumRegistry.get(titled);
+        if (existingTitled && JSON.stringify([...existingTitled].sort()) !== JSON.stringify([...prop.enum].sort())) {
+          throw new Error(`enum title '${titled}' is already used with different values (path: ${fieldPath})`);
+        }
+        enumRegistry.set(titled, prop.enum);
+        return titled;
+      }
       const name = pascalCase(fieldPath.split('.').pop()) || 'Unnamed';
       const existing = enumRegistry.get(name);
       const sortedValues = [...prop.enum].sort();
