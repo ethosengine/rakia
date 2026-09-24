@@ -3,7 +3,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ReleaseManifest",
   "description": "A runtime release published as an EPR object on the content dataplane — artifact blob CIDs plus the compatibility envelope, provenance, and adoption discipline a peer needs to verify and adopt it locally. One manifest per version; the release channel is its content id and the channel's canonical head is the current release. Rides the existing `Content` entry type via the `metadata_json` valve (kind discriminator) — DNA-hash-NEUTRAL. Design: genesis/docs/superpowers/specs/2026-09-01-runtime-artifacts-elected-content-design.md §5/§8.",
-  "$comment": "OPEN BY DESIGN. Unlike build-manifest/build-plan (repo-local, single-version, `additionalProperties: false`), a release manifest crosses the wire between MIXED-VERSION peers. The compatibility envelope's additive floor (spec §8.2) says a release may ADD fields but never remove or repurpose them within a lineage window — so objects here stay open and consumers MUST tolerate unknown properties. The same reasoning the BuildManifest schema records for its extensible `buildExecutor.kind`. Producers that want typo-detection run a strict lint pass (genesis/a2o/scripts/epr-release-package.ts --strict) rather than closing the schema.",
+  "$comment": "OPEN BY DESIGN. Unlike build-manifest/build-plan (repo-local, single-version, `additionalProperties: false`), a release manifest crosses the wire between MIXED-VERSION peers. The compatibility envelope's additive floor (spec §8.2) says a release may ADD fields but never remove or repurpose them within a lineage window — so objects here stay open and consumers MUST tolerate unknown properties. The same reasoning the BuildManifest schema records for its extensible `buildExecutor.kind`. Producers that want typo-detection run a strict lint pass (genesis/a2o/scripts/epr-release-package.ts --strict) rather than closing the schema. Per-class requirements live in the root `allOf`: happ-lineage requires `adoptionDiscipline.path`; app-bundle requires `appliesTo.apps` and an `app` + `kind` on every artifact; every other class requires `appliesTo.roles`.",
   "type": "object",
   "required": [
     "kind",
@@ -38,9 +38,10 @@
         "config-epr",
         "storage-binary",
         "happ-bundle",
-        "happ-lineage"
+        "happ-lineage",
+        "app-bundle"
       ],
-      "description": "What kind of runtime artifact this release carries. Determines the apply vehicle: coordinator-bundle → sync_coordinators hot-swap; config-epr → runtime-config reload; storage-binary → exe-slot swap (LOCAL and MESH rungs only, spec §9); happ-bundle → the install path for already-joined or re-installing peers; happ-lineage → the lineage crossing (install-beside + carry), spec 2026-09-03-holochain-evolution-epic-design §4."
+      "description": "What kind of runtime artifact this release carries. Determines the apply vehicle: coordinator-bundle → sync_coordinators hot-swap; config-epr → runtime-config reload; storage-binary → exe-slot swap (LOCAL and MESH rungs only, spec §9); happ-bundle → the install path for already-joined or re-installing peers; happ-lineage → the lineage crossing (install-beside + carry), spec 2026-09-03-holochain-evolution-epic-design §4. app-bundle → the app-mount pointer vehicle: every bound app slug's content row is pointed at the release's browser (and server) bytes in one transaction (elected-content spec §12.8 slice 2); its channel is `runtime:app-bundle:<network>:<channel>`."
     },
     "artifacts": {
       "type": "array",
@@ -142,14 +143,19 @@
         "role": {
           "type": "string",
           "description": "Optional role this artifact belongs to, for multi-artifact releases (e.g. one coordinator wasm per role)."
+        },
+        "app": {
+          "$ref": "#/$defs/appSlug",
+          "description": "app-bundle only: the content slug of the app this artifact is one half of. Must be a key of `appliesTo.apps`; together with `kind` it names exactly one artifact per (app, kind) pair."
+        },
+        "kind": {
+          "$ref": "#/$defs/appArtifactKind",
+          "description": "app-bundle only: which half of the app this artifact is — `browser` (the SPA zip the row's blob pointer serves) or `server` (the SSR zip carried as `metadata_json.serverBlobHash`)."
         }
       }
     },
     "appliesTo": {
       "type": "object",
-      "required": [
-        "roles"
-      ],
       "properties": {
         "roles": {
           "type": "object",
@@ -161,6 +167,57 @@
             "$ref": "#/$defs/roleBinding"
           },
           "description": "Role name → the installed DNA/coordinator reality this release binds to. Role names are the hApp manifest's (`lamad`, `imagodei`, `mishpat`, `infrastructure`, `node_registry`)."
+        },
+        "apps": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/appSlug"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/appBinding"
+          },
+          "description": "app-bundle only: app content slug → what this release carries for it. A slug named here must ALSO name this release's channel in its own content metadata (`metadata_json.releaseChannel`) — the mutual binding the adopting peer checks before it moves a pointer. Elected by exactly one mechanism, chosen in the slug's own metadata."
+        }
+      },
+      "description": "The installed reality this release binds to: `roles` for every class that touches a conductor cell, `apps` for app-bundle. Which one is required is decided per class at the root (`allOf`)."
+    },
+    "appSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "An app's content slug — the content id its row is served under (e.g. `elohim-host-landing`, `lamad-spa`).",
+      "examples": [
+        "elohim-host-landing",
+        "lamad-spa"
+      ]
+    },
+    "appArtifactKind": {
+      "type": "string",
+      "enum": [
+        "browser",
+        "server"
+      ],
+      "description": "Which half of an app an app-bundle artifact is."
+    },
+    "appBinding": {
+      "type": "object",
+      "required": [
+        "kinds"
+      ],
+      "properties": {
+        "kinds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/appArtifactKind"
+          },
+          "description": "The artifact kinds this release carries for the app — exactly one artifact per listed kind. `browser` is what the slug row serves; a binding without `server` removes a previously carried server bundle (the release is the whole truth for the app)."
+        },
+        "mount": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "Optional URL mount the app is served under (e.g. `/`, `/lamad/`). Reported on the adoption receipt; never used to address bytes."
         }
       }
     },
@@ -353,23 +410,66 @@
       }
     }
   },
-  "if": {
-    "properties": {
-      "artifactClass": {
-        "const": "happ-lineage"
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "artifactClass": {
+            "const": "happ-lineage"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "adoptionDiscipline": {
+            "required": [
+              "soakSecs",
+              "attestationThreshold",
+              "canaryOrder",
+              "path"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "artifactClass": {
+            "const": "app-bundle"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "appliesTo": {
+            "required": [
+              "apps"
+            ]
+          },
+          "artifacts": {
+            "items": {
+              "required": [
+                "blobCid",
+                "bytes",
+                "sha256",
+                "filename",
+                "app",
+                "kind"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "appliesTo": {
+            "required": [
+              "roles"
+            ]
+          }
+        }
       }
     }
-  },
-  "then": {
-    "properties": {
-      "adoptionDiscipline": {
-        "required": [
-          "soakSecs",
-          "attestationThreshold",
-          "canaryOrder",
-          "path"
-        ]
-      }
-    }
-  }
+  ]
 }
