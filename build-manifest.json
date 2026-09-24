@@ -1,0 +1,44 @@
+{
+  "manifestVersion": "1.0",
+  "pipeline": "elohim-rakia",
+  "manualOnly": true,
+  "triggersGenesis": false,
+  "cascades": false,
+  "dependsOn": [],
+  "description": "rakia — the build-manifest schema, codegen and constellation planner. Built, tested and attested by its own GitHub CI; the elohim monorepo consumes it as a submodule pin (schema mirror in elohim-storage, compute-executor in the edge image, rakia-validate/rakia-codegen gates).",
+  "steps": {
+    "rakia-ci": {
+      "description": "rakia's own CI at the pinned commit (ci.yml → 'test': fmt, clippy -D warnings, cargo test --workspace); on main it publishes rakia-core/rakia-brit to the elohim registry",
+      "inputs": {
+        "sources": ["elohim/rakia", "elohim/rakia/**"],
+        "buildProcess": ["elohim/rakia/.github/workflows/ci.yml"]
+      },
+      "outputs": {
+        "artifacts": ["rakia-crates"],
+        "verify": null
+      },
+      "depends": [],
+      "executor": {
+        "stage": "test",
+        "function": null
+      }
+    }
+  },
+  "gate": {
+    "projects": {
+      "rakia": {
+        "dir": "elohim/rakia",
+        "steps": ["rakia-ci"],
+        "run": {
+          "kind": "attested",
+          "attestation": {
+            "provider": "github-checks",
+            "repo": "ethosengine/rakia",
+            "check": "test"
+          }
+        }
+      }
+    }
+  },
+  "deployment": {}
+}
