@@ -30,6 +30,11 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # Nexus advertises auth-required although these immutable crates are public.
+      # Cargo requires a provider/token to perform the anonymous read.
+      CARGO_REGISTRY_GLOBAL_CREDENTIAL_PROVIDERS: cargo:token
+      CARGO_REGISTRIES_ELOHIM_TOKEN: anonymous
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
