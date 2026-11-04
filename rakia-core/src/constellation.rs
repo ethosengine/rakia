@@ -96,6 +96,7 @@ pub fn build_constellation(manifests: &[(PathBuf, BuildManifest)]) -> Result<Con
                 resolved_depends: Vec::new(),
                 manifest_path: path.clone(),
             };
+            // Discovery prevents sibling-worktree copies; other duplicate names retain last-write-wins behavior.
             steps.insert(qualified, q_step);
         }
     }
@@ -120,11 +121,13 @@ pub fn build_constellation(manifests: &[(PathBuf, BuildManifest)]) -> Result<Con
                     });
                 }
 
-                steps
+                let resolved_depends = &mut steps
                     .get_mut(&from)
                     .expect("step was inserted in Phase 1 before dependency resolution")
-                    .resolved_depends
-                    .push(target);
+                    .resolved_depends;
+                if !resolved_depends.contains(&target) {
+                    resolved_depends.push(target);
+                }
             }
         }
     }
@@ -268,7 +271,8 @@ fn topo_sort_affected(
             .resolved_depends
             .iter()
             .filter(|d| affected_set.contains(d.as_str()))
-            .count();
+            .collect::<HashSet<_>>()
+            .len();
         in_degree.insert(name.as_str(), count);
     }
 
