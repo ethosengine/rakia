@@ -7,6 +7,7 @@
   "type": "object",
   "required": [
     "kind",
+    "manifestVersion",
     "channelId",
     "artifactClass",
     "artifacts",
@@ -24,8 +25,8 @@
     },
     "manifestVersion": {
       "type": "string",
-      "const": "1.0",
-      "description": "Schema version for the manifest body. Optional — absent means 1.0. Bumps only on a NON-additive shape change, which by §8.2 is a declared fork or a rung-6 migration, never an ordinary release."
+      "const": "2.0",
+      "description": "Schema version for the manifest body. Required; `2.0` is the address-crossing shape (byte CIDs under the BLAKE3 profile, no sha256 field, `artifact.profile`). A `1.0` manifest is not readable: there is no dual-read. Bumps only on a NON-additive shape change, which by §8.2 is a declared fork or a rung-6 migration, never an ordinary release."
     },
     "channelId": {
       "$ref": "#/$defs/channelId",
@@ -90,13 +91,8 @@
     },
     "blobCid": {
       "type": "string",
-      "pattern": "^bafkrei[a-z2-7]{52}$",
-      "description": "CIDv1, raw codec (0x55), sha2-256 multihash, base32-lower — the canonical address for blob bytes (`Cid::new_v1(0x55, Sha2_256(bytes))`, elohim-storage/src/epr_codec.rs). A bare `sha256-<hex>` is the LEGACY blob-path form and MUST NOT appear in a `cid` field."
-    },
-    "sha256Hex": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{64}$",
-      "description": "Lowercase hex sha2-256 of the artifact bytes. Non-addressing use only: byte-equality verification and the legacy `/blob/{hash}` PUT path. The address is `blobCid`."
+      "pattern": "^bafkr4i[a-z2-7]{52}$",
+      "description": "raw (0x55) + blake3-256 (0x1e); the pattern is a syntactic floor — readers fully decode (elohim-address). CIDv1, raw codec, BLAKE3-256 multihash, base32-lower: the canonical address for blob bytes. `sha256-<hex>`, `blake3-<hex>` and `bafkrei…` spellings are not addresses and MUST NOT appear in a `blobCid` field."
     },
     "dnaHash": {
       "type": "string",
@@ -113,22 +109,33 @@
       "required": [
         "blobCid",
         "bytes",
-        "sha256",
+        "profile",
         "filename"
       ],
       "properties": {
         "blobCid": {
           "$ref": "#/$defs/blobCid",
-          "description": "Content address of these bytes on the blob plane. Transport affinity is iroh (iroh-blobs ALPN leg); coordinator bundles run 1–64 MiB."
+          "description": "Content address of these bytes on the blob plane (byte CID, BLAKE3-256). Transport affinity is iroh (iroh-blobs ALPN leg); coordinator bundles run 1–64 MiB."
         },
         "bytes": {
           "type": "integer",
           "minimum": 0,
-          "description": "Exact byte length of the artifact. A fetch that yields a different length is a typed refusal, never a retry."
+          "description": "Exact byte length of the artifact (the length the blobCid commits to). A fetch that yields a different length is a typed refusal, never a retry."
         },
-        "sha256": {
-          "$ref": "#/$defs/sha256Hex",
-          "description": "sha2-256 of the same bytes, for byte-equality verification and the legacy blob PUT path."
+        "profile": {
+          "type": "object",
+          "required": [
+            "epoch"
+          ],
+          "properties": {
+            "epoch": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535,
+              "description": "Byte-profile epoch the blobCid was minted under (epoch 0 = raw+blake3-256, FastCDC-2020 chunker, rs-gf8 erasure). A reader that does not know the epoch HELDs the artifact; it never guesses."
+            }
+          },
+          "description": "The byte profile the artifact's address was minted under. Open so later epochs may declare chunker/erasure detail additively."
         },
         "filename": {
           "type": "string",
@@ -150,7 +157,7 @@
         },
         "kind": {
           "$ref": "#/$defs/appArtifactKind",
-          "description": "app-bundle only: which half of the app this artifact is — `browser` (the SPA zip the row's blob pointer serves) or `server` (the SSR zip carried as `metadata_json.serverBlobHash`)."
+          "description": "app-bundle only: which half of the app this artifact is — `browser` (the SPA zip the row's blob pointer serves) or `server` (the SSR zip carried as `metadata_json.serverBlobCid`)."
         }
       }
     },
@@ -452,7 +459,7 @@
               "required": [
                 "blobCid",
                 "bytes",
-                "sha256",
+                "profile",
                 "filename",
                 "app",
                 "kind"

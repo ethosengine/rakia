@@ -14,6 +14,10 @@ path = "src/main.rs"
 clap = { version = "4", features = ["derive"] }
 cid = "0.11"
 elohim-epr = { version = "=0.1.0", registry = "elohim" }
+# TODO(T0 publish): move to `elohim-epr = { version = "0.2", registry = "elohim" }` once 0.2.0 is on the
+# elohim registry, then call `elohim_epr::cid::compute_bytes_cid` from contract.rs (descriptors become
+# {cid, bytes}, no sha256) and un-ignore `executor_uses_kernel_bytes_cid`.
+# elohim-epr = { version = "0.2", registry = "elohim" }
 fs2 = "0.4"
 hex = "0.4"
 ipld-core = "0.4"

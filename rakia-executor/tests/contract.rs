@@ -33,8 +33,32 @@ fn canonical_identity_matches_the_javascript_oracle_including_null() {
     fs::write(&file, "elohim fixture crate bytes\n").unwrap();
     assert_eq!(
         descriptor(&file)["cid"],
-        "bafkreigyfkfu6h3vwzbc3zsulgdn6okd2eh6ovuqiyouihuyxrgt7s4ude"
+        "bafkr4igyfkfu6h3vwzbc3zsulgdn6okd2eh6ovuqiyouihuyxrgt7s4ude"
     );
+}
+
+// TODO(T0 publish): fails today by design. The executor still describes artifacts as raw+sha2
+// (`bafkrei…` plus a `sha256` field) because `elohim_epr::cid::compute_bytes_cid` ships in
+// elohim-epr 0.2.0. When that is on the registry: switch the dependency (see Cargo.toml), make
+// `contract::artifact` return `{cid, bytes}` through the kernel, mirror the schemas
+// (`elohim/sdk/schemas/v1/compute-{task,receipt}.schema.json` are already `{cid}` only), and remove
+// the ignore. Vector: blake3("elohim fixture crate bytes\n") derived with @noble/hashes.
+#[test]
+#[ignore = "waits for elohim-epr 0.2.0 on the elohim registry"]
+fn executor_uses_kernel_bytes_cid() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("value.bin");
+    fs::write(&file, "elohim fixture crate bytes\n").unwrap();
+    let descriptor = descriptor(&file);
+    assert_eq!(
+        descriptor["cid"],
+        "bafkr4iet2iwjd4pltornx3mafh6i3wpn43fmedrhbjepgc4zww6sp3sddi"
+    );
+    assert!(
+        descriptor.get("sha256").is_none(),
+        "the descriptor is {{cid, bytes}}: no sha256 field survives the address crossing"
+    );
+    assert_eq!(descriptor["bytes"], 27);
 }
 
 #[test]
