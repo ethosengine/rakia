@@ -261,6 +261,9 @@ pub struct PlannedStep {
 #[serde(rename_all = "camelCase")]
 pub struct AffectedReason {
     pub kind: Kind,
+    /// Which input class selected the step. Set only by a classified plan; absent in the legacy plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_class: Option<InputClass>,
     /// Set when kind=changedFile
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
@@ -299,4 +302,14 @@ pub enum Kind {
     InputFingerprint,
     #[serde(rename = "alwaysAffected")]
     AlwaysAffected,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum InputClass {
+    #[serde(rename = "sources")]
+    Sources,
+    #[serde(rename = "buildProcess")]
+    BuildProcess,
+    #[serde(rename = "upstream")]
+    Upstream,
 }

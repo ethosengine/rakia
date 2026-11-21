@@ -110,6 +110,7 @@ mod tests {
         let step = sample_step("build");
         let reason = AffectedReason {
             kind: Kind::ChangedFile,
+            input_class: None,
             path: Some("src/foo.ts".to_string()),
             upstream: None,
         };
@@ -135,6 +136,7 @@ mod tests {
         let step = sample_step("build");
         let reason = AffectedReason {
             kind: Kind::ChangedFile,
+            input_class: None,
             path: Some("src/foo.ts".to_string()),
             upstream: None,
         };
