@@ -68,7 +68,14 @@ pinned schema does not declare fails `rakia:schema:validate` at the consumer's p
    step's `inputs.sources` / `inputs.buildProcess` globs (globset semantics, which differ from
    the monorepo's picomatch: `sophia/**` does not match the bare path `sophia`), then
    propagates to dependents and returns a `TopoPlan` grouped by parallelisable level, each step
-   carrying the reasons it was marked (`changedFile` or `upstreamNode`).
+   carrying the reasons it was marked (`changedFile` or `upstreamNode`). This is the legacy
+   planner: it matches the union of both classes and keeps the first matching path, and its
+   output is pinned. `plan_from_changes_classified(constellation, changed_paths, selection)`
+   keeps the classes apart: each reason carries `inputClass` (`sources`, `buildProcess`,
+   `upstream`), a step lists every class that matched, and `InputSelection::Sources` selects
+   from a step's sources minus its own buildProcess (a pipeline file is its executor's input,
+   even when a source glob covers it). `inputs::step_input_patterns` is the one rule for a
+   step's inputs under a selection; brit's `build fingerprint --inputs` uses it too.
 4. `build_plan::to_build_plan` converts the engine-side `TopoPlan` into the schema-defined
    `BuildPlan` wire contract. It is IO-free: content fingerprints are computed by the caller
    with a repo handle and passed in; tests pass an empty map.
