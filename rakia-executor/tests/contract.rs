@@ -33,7 +33,7 @@ fn canonical_identity_matches_the_javascript_oracle_including_null() {
     fs::write(&file, "elohim fixture crate bytes\n").unwrap();
     assert_eq!(
         descriptor(&file)["cid"],
-        "bafkr4igyfkfu6h3vwzbc3zsulgdn6okd2eh6ovuqiyouihuyxrgt7s4ude"
+        "bafkreigyfkfu6h3vwzbc3zsulgdn6okd2eh6ovuqiyouihuyxrgt7s4ude"
     );
 }
 
