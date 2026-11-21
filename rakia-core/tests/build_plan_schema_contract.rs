@@ -60,6 +60,7 @@ fn populated_plan_validates() {
     };
     let reason = AffectedReason {
         kind: Kind::ChangedFile,
+        input_class: None,
         path: Some("src/foo.ts".to_string()),
         upstream: None,
     };

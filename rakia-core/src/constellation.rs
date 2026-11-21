@@ -10,7 +10,8 @@ use std::path::PathBuf;
 
 use globset::{Glob, GlobSet, GlobSetBuilder};
 
-use crate::generated_types::{AffectedReason, Kind};
+use crate::generated_types::{AffectedReason, InputClass, Kind};
+use crate::inputs::{step_input_patterns, InputSelection};
 use crate::manifest::BuildManifest;
 
 /// Errors from constellation building.
@@ -200,6 +201,7 @@ pub fn plan_from_changes(
             if glob_set.is_match(path) {
                 affected.entry(name.clone()).or_default().push(AffectedReason {
                     kind: Kind::ChangedFile,
+                    input_class: None,
                     path: Some(path.clone()),
                     upstream: None,
                 });
@@ -221,6 +223,7 @@ pub fn plan_from_changes(
             if step.resolved_depends.contains(&step_name) && !visited.contains(name) {
                 affected.entry(name.clone()).or_default().push(AffectedReason {
                     kind: Kind::UpstreamNode,
+                    input_class: None,
                     path: None,
                     upstream: Some(step_name.clone()),
                 });
@@ -231,6 +234,86 @@ pub fn plan_from_changes(
     }
 
     // Phase 3: topological sort of affected steps into parallelizable levels
+    topo_sort_affected(constellation, &affected)
+}
+
+/// Determine affected steps with source, build-process, and upstream provenance.
+pub fn plan_from_changes_classified(
+    constellation: &Constellation,
+    changed_paths: &[String],
+    selection: InputSelection,
+) -> Result<TopoPlan, ConstellationError> {
+    let mut affected: BTreeMap<String, Vec<AffectedReason>> = BTreeMap::new();
+
+    for (name, step) in &constellation.steps {
+        let source_patterns = step_input_patterns(&step.source_patterns, &step.build_process, InputSelection::Sources);
+        let source_globs = build_glob_set(&source_patterns.include)?;
+        let build_process_globs = build_glob_set(&source_patterns.exclude)?;
+
+        if let Some(path) = changed_paths
+            .iter()
+            .find(|path| source_globs.is_match(path.as_str()) && !build_process_globs.is_match(path.as_str()))
+        {
+            affected.entry(name.clone()).or_default().push(AffectedReason {
+                kind: Kind::ChangedFile,
+                input_class: Some(InputClass::Sources),
+                path: Some(path.clone()),
+                upstream: None,
+            });
+        }
+
+        let build_process_path = match selection {
+            InputSelection::All => changed_paths
+                .iter()
+                .find(|path| build_process_globs.is_match(path.as_str())),
+            InputSelection::Sources => None,
+        };
+        if let Some(path) = build_process_path {
+            affected.entry(name.clone()).or_default().push(AffectedReason {
+                kind: Kind::ChangedFile,
+                input_class: Some(InputClass::BuildProcess),
+                path: Some(path.clone()),
+                upstream: None,
+            });
+        }
+    }
+
+    if affected.is_empty() {
+        return Ok(TopoPlan { levels: vec![] });
+    }
+
+    let mut queue: VecDeque<String> = affected.keys().cloned().collect();
+    let mut selected: HashSet<String> = affected.keys().cloned().collect();
+
+    while let Some(step_name) = queue.pop_front() {
+        for (name, step) in &constellation.steps {
+            if step.resolved_depends.contains(&step_name) && selected.insert(name.clone()) {
+                affected.entry(name.clone()).or_default();
+                queue.push_back(name.clone());
+            }
+        }
+    }
+
+    for (name, reasons) in &mut affected {
+        let mut selected_dependencies: Vec<&str> = constellation.steps[name]
+            .resolved_depends
+            .iter()
+            .filter(|dependency| selected.contains(dependency.as_str()))
+            .map(String::as_str)
+            .collect();
+        selected_dependencies.sort();
+        selected_dependencies.dedup();
+
+        for dependency in selected_dependencies {
+            reasons.push(AffectedReason {
+                kind: Kind::UpstreamNode,
+                input_class: Some(InputClass::Upstream),
+                path: None,
+                upstream: Some(dependency.to_string()),
+            });
+        }
+    }
+
     topo_sort_affected(constellation, &affected)
 }
 

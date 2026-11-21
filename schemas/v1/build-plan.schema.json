@@ -115,6 +115,12 @@
           "type": "string",
           "enum": ["changedFile", "upstreamNode", "inputFingerprint", "alwaysAffected"]
         },
+        "inputClass": {
+          "type": "string",
+          "title": "InputClass",
+          "enum": ["sources", "buildProcess", "upstream"],
+          "description": "Which input class selected the step. Set only by a classified plan; absent in the legacy plan."
+        },
         "path": {
           "type": "string",
           "description": "Set when kind=changedFile"
