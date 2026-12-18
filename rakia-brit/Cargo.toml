@@ -8,14 +8,12 @@ description = "Change detection and baseline refs via brit/gix"
 
 [dependencies]
 thiserror.workspace = true
-serde.workspace = true
 serde_json.workspace = true
-# gix 0.81 — published crates.io version. Features verified against 0.81.0 API.
 # sha1 is required (gix mandates sha1 or sha256 be explicit).
 # blob-diff enables tree diff (for_each_to_obtain_tree).
 # revision enables rev_parse_single.
 # basic gives object access and repo discovery.
-gix = { version = "0.81", default-features = false, features = ["basic", "revision", "blob-diff", "sha1"] }
+gix = { version = "0.91", default-features = false, features = ["basic", "revision", "blob-diff", "sha1"] }
 
 [dev-dependencies]
 tempfile = "3"

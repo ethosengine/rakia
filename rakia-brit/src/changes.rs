@@ -115,7 +115,7 @@ pub fn changed_paths_since(repo_path: &Path, baseline_rev: &str, head_rev: &str)
                     changed.insert(other.location().to_string());
                 }
             }
-            Ok::<_, std::convert::Infallible>(ControlFlow::Continue(()))
+            Ok(ControlFlow::Continue(()))
         })
         .map_err(|e| ChangeError::Diff(e.to_string()))?;
 

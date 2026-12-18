@@ -30,27 +30,17 @@ pub fn read_baseline(repo_path: &Path, pipeline: &str) -> Result<Option<String>,
     let repo = gix::open(repo_path).map_err(|e| BaselineError::OpenRepo(e.to_string()))?;
     let ref_name = format!("{BASELINE_PREFIX}{pipeline}");
 
-    match repo.find_reference(ref_name.as_str()) {
-        Ok(reference) => {
-            let id = reference.id().detach();
-            Ok(Some(id.to_string()))
-        }
-        Err(e) => {
-            // Distinguish "reference does not exist" (expected, return None) from
-            // genuine I/O or corruption errors (propagate).
-            //
-            // gix 0.81 returns an error whose Display is:
-            //   "The reference '<name>' did not exist"
-            // We match case-insensitively against "did not exist", "not found",
-            // and "find" to stay robust across gix versions.
-            let msg = e.to_string().to_lowercase();
-            if msg.contains("did not exist") || msg.contains("not found") || msg.contains("find") {
-                Ok(None)
-            } else {
-                Err(BaselineError::Ref(e.to_string()))
-            }
-        }
-    }
+    let reference = repo
+        .try_find_reference(ref_name.as_str())
+        .map_err(|e| BaselineError::Ref(e.to_string()))?;
+    reference
+        .map(|reference| {
+            reference
+                .try_id()
+                .map(|id| id.to_string())
+                .ok_or_else(|| BaselineError::Ref(format!("{ref_name} is symbolic")))
+        })
+        .transpose()
 }
 
 /// Write a baseline commit for a pipeline.

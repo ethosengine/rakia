@@ -96,8 +96,8 @@ gix tree diff with rename tracking on, so a rename reports both paths.
 
 ## Repository facts
 
-- `elohim/brit` is a nested submodule gitlink from April 2026; `rakia-brit` depends on crates.io
-  `gix 0.81`, not on it, so bumping it changes nothing in the build.
+- `rakia-brit` resolves Gix 0.91 from crates.io. Updating the historical
+  `elohim/brit` submodule does not change this dependency.
 - CI (`.github/workflows/ci.yml`): fmt, clippy `-D warnings`, `cargo test --workspace` on every
   push and PR; on `main` it also runs `scripts/ci/cargo-publish-rakia.sh`, which is idempotent
   and only publishes when `[workspace.package].version` was bumped. Brit will not see a change

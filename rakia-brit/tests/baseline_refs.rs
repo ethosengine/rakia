@@ -143,3 +143,15 @@ fn migrate_skips_entries_without_commit() {
     assert_eq!(migrated, vec!["alpha"]);
     assert_eq!(baselines::read_baseline(dir.path(), "gamma").unwrap(), None);
 }
+
+#[test]
+fn symbolic_baseline_is_an_error_instead_of_a_missing_commit() {
+    let (dir, _) = init_repo();
+    let refs = dir.path().join(".git/refs/notes/rakia/baselines");
+    fs::create_dir_all(&refs).unwrap();
+    fs::write(refs.join("symbolic"), "ref: refs/heads/other\n").unwrap();
+    assert!(matches!(
+        baselines::read_baseline(dir.path(), "symbolic"),
+        Err(baselines::BaselineError::Ref(_))
+    ));
+}
